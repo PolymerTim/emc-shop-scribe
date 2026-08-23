@@ -1,0 +1,19 @@
+accessWidener	v2	official
+
+# The tab-list header is where EMC names the sub-server you are on — "Empire Minecraft » SMP5"
+# (D-18). The client already holds that text; PlayerTabOverlay keeps it in a private field with a
+# setter and no getter, so this one line is what lets the mod read what it is already showing.
+#
+# It widens a read, nothing more: no behaviour is changed, no method is overridden, and this is the
+# only entry in the file. Kept as an access widener rather than a mixin because it is not code —
+# a mixin would need a config, a refmap and an entrypoint to do strictly less (D-20).
+#
+# The namespace is `official`, not `named` (D-41): Minecraft 26.x ships unobfuscated, so
+# there is no separate "named" namespace any more — official names ARE the real names. Verified
+# against the game's own jar with javap rather than assumed:
+#   private net.minecraft.network.chat.Component header;
+#   public void setHeader(net.minecraft.network.chat.Component);   <- setter, still no getter
+# On 1.21.11 this same line read `named` and named `client/gui/hud/PlayerListHud … Lnet/minecraft/
+# text/Text;` — see the mc-1.21.11 tag. Loom's validateAccessWidener runs inside `gradlew build`,
+# so if a future version moves the field the build fails instead of silently returning null.
+accessible	field	net/minecraft/client/gui/components/PlayerTabOverlay	header	Lnet/minecraft/network/chat/Component;

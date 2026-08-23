@@ -1,0 +1,15 @@
+# Normalize text files, but keep the shell launcher and jars byte-correct.
+* text=auto
+
+# gradlew is run by /bin/sh (Linux CI, macOS). CRLF here makes it fail with a
+# confusing "bad interpreter" error, so pin it to LF regardless of platform.
+gradlew text eol=lf
+*.sh   text eol=lf
+
+# Windows launchers must keep CRLF.
+gradlew.bat text eol=crlf
+*.cmd       text eol=crlf
+
+# Never touch binaries.
+*.jar binary
+*.png binary

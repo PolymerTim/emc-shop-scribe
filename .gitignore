@@ -1,0 +1,16 @@
+# Gradle
+.gradle/
+build/
+out/
+
+# fabric-loom dev client runtime folder (world saves, logs, options)
+run/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+Thumbs.db
+.DS_Store

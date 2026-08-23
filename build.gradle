@@ -1,0 +1,174 @@
+plugins {
+    // `net.fabricmc.fabric-loom`, not the legacy bare `fabric-loom` id — see D-41. The two plugin
+    // markers are not the same artifact any more, and the legacy one is behind.
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+// Client-only mod (D-07): one source set, no split client/common trees, no data generation.
+// Package trees inside src/main/java (see docs/ARCHITECTURE.md):
+//   …core  — zero Minecraft imports, all specified behavior, plain JUnit tests
+//   …mod   — the thin Fabric shell
+
+
+loom {
+    // One widened read: the tab-list header field, where EMC names the sub-server (D-18/D-20).
+    // The file itself explains why it is there; it is not a licence for more.
+    accessWidenerPath = file("src/main/resources/emcshopscribe.accesswidener")
+
+    mods {
+        "emcshopscribe" {
+            sourceSet sourceSets.main
+        }
+    }
+
+    runs {
+        // `gradlew runProbeClient` — the dev-only sign-NBT probe. Same dev client as
+        // runClient, but with the property that arms …mod.dev.SignNbtProbe: it creates a throwaway
+        // flat world, fabricates signs, logs their NBT, screenshots them and stops the game.
+        probeClient {
+            client()
+            configName = "Sign NBT probe"
+            runDir "run"
+            property "emcscribe.probe", "true"
+        }
+
+        // `gradlew runCaptureProbe` — the dev-only Mode 1 capture probe. Builds a shop
+        // chest + sign and a sign-less chest in a throwaway world, drives the three Done-when cases
+        // (recording off writes nothing / recording on captures the shop / no sign captures nothing)
+        // and stops the game. Grep the output for `PROBE:` — the last line is PASS or FAIL.
+        captureProbe {
+            client()
+            configName = "Mode 1 capture probe"
+            runDir "run"
+            property "emcscribe.captureProbe", "true"
+
+            // Optional: capture with a real item catalog loaded, which is what a run on EMC looks
+            // like — `gradlew runCaptureProbe -Pcatalog=<path to items.xml>`. Without it the mod
+            // records Minecraft's own names, which is the honest no-catalog case (D-06) and the
+            // default here, so the probe never depends on a file this repo must not bundle.
+            if (project.hasProperty("catalog")) {
+                property "emcscribe.catalog", project.property("catalog").toString()
+            }
+        }
+    }
+}
+
+dependencies {
+    // Versions live in gradle.properties.
+    //
+    // No `mappings` line and no `modImplementation`, both deliberate and both new at 26.x (D-41):
+    // Minecraft 26.2 ships unobfuscated — Mojang publishes no mappings for it, Yarn ended at
+    // 1.21.11 and Fabric's intermediary is a `0.0.0` placeholder — so there is no mappings layer
+    // left to configure and nothing to remap. This is the shape of Fabric's own 26.2 template.
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    testImplementation platform("org.junit:junit-bom:${project.junit_version}")
+    testImplementation "org.junit.jupiter:junit-jupiter"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "minecraft_version", project.minecraft_version
+    inputs.property "loader_version", project.loader_version
+    filteringCharset "UTF-8"
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version,
+                "minecraft_version": project.minecraft_version,
+                "loader_version": project.loader_version
+    }
+}
+
+// `gradlew seedDictionary -Plog=<captures.jsonl> [-Psince=<ISO instant>]` — rebuilds the dictionary
+// the mod ships with (D-27) from a real capture log, writing
+// src/main/resources/emcshopscribe/seed-names.properties.
+//
+// Deliberately NOT part of `build`: the seed changes when somebody walks a shop, not when somebody
+// compiles, and a resource that regenerates itself on every build is a resource nobody reviews. Run
+// it by hand, read what it says it dropped, and commit the diff.
+//
+// `-Psince` narrows a cumulative log to one walk — a log holds every capture ever made, and a seed
+// wants the newest clean lap rather than a merge of every shop layout the res has ever had.
+tasks.register("seedDictionary", JavaExec) {
+    group = "emc shop scribe"
+    description = "Rebuild the bundled sign-name dictionary from a capture log (-Plog=..., optional -Psince=...)"
+    classpath = sourceSets.main.output + configurations.runtimeClasspath
+    mainClass = "com.github.polymertim.emcshopscribe.core.SeedDictionaryTool"
+
+    doFirst {
+        if (!project.hasProperty("log")) {
+            throw new GradleException("seedDictionary needs -Plog=<path to captures.jsonl>")
+        }
+
+        def out = "src/main/resources/emcshopscribe/seed-names.properties"
+        args = project.hasProperty("since")
+                ? [project.property("log").toString(), out, "--since", project.property("since").toString()]
+                : [project.property("log").toString(), out]
+    }
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+    }
+
+    // ShopkeeperRoundTripTest runs the sibling EMC Shopkeeper app's CLI in a separate process, and
+    // that jar is built on a newer Java than this mod targets — our own test JVM (21) cannot load
+    // it. Rather than hard-code a path to a JDK, ask Gradle for one: it already auto-detects the
+    // JVMs installed on the machine. None found ⇒ the property stays unset and the test skips with
+    // a message, which is the right answer on a machine that has no such JDK.
+    def shopkeeperJava = [25, 26].findResult { version ->
+        try {
+            javaToolchains.launcherFor {
+                languageVersion = JavaLanguageVersion.of(version)
+            }.get().executablePath.asFile.absolutePath
+        } catch (Exception ignored) {
+            null            // that version is not installed here; try the next
+        }
+    }
+
+    if (shopkeeperJava != null) {
+        systemProperty "emcscribe.shopkeeperJava", shopkeeperJava
+    }
+
+    // Pass any -Demcscribe.… given on the Gradle command line through to the test JVM, which does
+    // not inherit it. Last, so an explicit value beats the detection above. This is what makes the
+    // CI condition reproducible on a machine that HAS the sibling checkout — point the paths at
+    // nothing and the three sibling-dependent classes must skip rather than fail:
+    //   gradlew test -Demcscribe.shopkeeper=absent -Demcscribe.catalog=absent -Demcscribe.shopkeeperJar=absent
+    System.properties.each { key, value ->
+        if (key.toString().startsWith("emcscribe.")) {
+            systemProperty key.toString(), value.toString()
+        }
+    }
+}
+
+// Minecraft 26.x targets Java 25 (1.21.11 targeted 21 — see the mc-1.21.11 tag).
+def targetJavaVersion = 25
+tasks.withType(JavaCompile).configureEach {
+    it.options.encoding = "UTF-8"
+    it.options.release.set(targetJavaVersion)
+}
+
+java {
+    // Pin the JDK used to compile, test and run the dev client, whatever JDK Gradle itself
+    // is started with (this machine also has JDK 21 and JDK 26 installed).
+    toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+}

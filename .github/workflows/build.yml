@@ -1,0 +1,131 @@
+# GitHub Actions workflow — automated builds for EMC Shop Scribe.
+#
+# What this does, in plain terms:
+#   * Every time you push to `main` (or open a pull request), GitHub compiles the
+#     mod and runs the whole JUnit suite on a fresh Linux machine in the cloud.
+#     Broken build or failing test = a red X on the commit, independent of your PC.
+#   * It saves the built mod jar and the HTML test report so you can download
+#     either from the run page, without a working toolchain in front of you.
+#
+# You never run this yourself — GitHub runs it on push. Watch it in the repo's
+# "Actions" tab on github.com.
+#
+# FOUR THINGS THIS DELIBERATELY DOES NOT DO (docs/DECISIONS.md D-25):
+#
+#   1. It does not run the dev client, so it never runs `runCaptureProbe` — the
+#      Mode 1 regression test. That needs a real graphics-capable Minecraft
+#      client. A green tick here does NOT mean the capture path still works;
+#      run the probe locally after touching capture or export code.
+#   2. It does not check out the sibling EMC Shopkeeper repo. That is the point,
+#      not an omission: three test classes reach into that checkout and are
+#      written to SKIP, never fail, when it is absent. Your machine always has
+#      it, so this runner is the only place that promise is ever tested. Keep it
+#      that way — the two projects coordinate, they do not couple.
+#   3. It never publishes anything (no releases, no Modrinth, no tag trigger).
+#      Distribution waits for the staff reply (D-02).
+#   4. It runs no Dependabot. The Minecraft, loom and Yarn versions are pinned
+#      on purpose and re-checked by hand at bump time (docs/ARCHITECTURE.md).
+
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:        # a "Run workflow" button on the Actions tab
+
+# Read-only token: this workflow needs nothing more than the source.
+permissions:
+  contents: read
+
+# Two pushes in quick succession: cancel the older run instead of paying for both.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        # Minecraft 26.2 targets Java 25 and build.gradle pins a Java 25 toolchain, so this
+        # is the JDK Gradle must find. It was 21 until the 26.2 port (D-41).
+        #
+        # That port removed one of the two reasons ShopkeeperRoundTripTest skips here — the
+        # runner now HAS a JVM new enough to run the sibling's jar. It still skips, because
+        # the runner still has no sibling checkout and no built jar, which is the condition
+        # actually worth testing. If the skip count ever drops below 10, that is the change
+        # to look at first.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle (with caching)
+        # Caches ~/.gradle between runs — including fabric-loom's Minecraft and
+        # mappings downloads, which are the slow part of a cold build.
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the mod and run the tests
+        run: ./gradlew build --stacktrace
+
+      - name: Summarise the test results
+        # Always runs, including after a failure. Lists every SKIPPED test on the run
+        # summary page: skips are expected here (the sibling-dependent classes), but a
+        # test that quietly stops running should still be visible rather than silent.
+        if: always()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          results=(build/test-results/test/*.xml)
+
+          if [ ${#results[@]} -eq 0 ]; then
+            echo "No test results were produced — the build failed before the tests ran." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          awk -F'"' '
+            /<testsuite / {
+              for (i = 1; i < NF; i++) {
+                if ($i ~ /tests=$/)    tests    += $(i + 1)
+                if ($i ~ /skipped=$/)  skipped  += $(i + 1)
+                if ($i ~ /failures=$/) failures += $(i + 1)
+                if ($i ~ /errors=$/)   errors   += $(i + 1)
+              }
+            }
+            END { printf "## Tests\n\n%d run — %d skipped, %d failed, %d errored\n", tests, skipped, failures, errors }
+          ' "${results[@]}" >> "$GITHUB_STEP_SUMMARY"
+
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+
+          awk '
+            match($0, /<testcase name="[^"]*"/) {
+              name = substr($0, RSTART + 16, RLENGTH - 17)
+              cls  = ""
+              if (match($0, /classname="[^"]*"/)) cls = substr($0, RSTART + 11, RLENGTH - 12)
+              sub(/^.*\./, "", cls)
+            }
+            /<skipped/ { print "- `" cls "` — " name }
+          ' "${results[@]}" | sort -u >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the mod jar as a downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: emc-shop-scribe-jar
+          path: build/libs/*.jar
+          if-no-files-found: error
+
+      - name: Save the test report (especially when something failed)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore

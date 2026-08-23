@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "emcshopscribe",
+  "version": "${version}",
+  "name": "EMC Shop Scribe",
+  "description": "Records your own Empire Minecraft shop signs and container stock to local files, and exports them as CSV (including the EMC Shopkeeper inventory format). Passive and client-side: it sends nothing to the server and interacts with nothing. Not an official Empire Minecraft product.",
+  "authors": [
+    "PolymerTim"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.github.polymertim.emcshopscribe.mod.EmcShopScribeClient"
+    ]
+  },
+  "accessWidener": "emcshopscribe.accesswidener",
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
