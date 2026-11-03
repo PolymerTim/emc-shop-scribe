@@ -95,6 +95,11 @@ Pipeline (first hit wins):
 
   > **Superseded the same day, 2026-08-13 (PLAN 4.9, D-40) — they are confirmable after all, through a name inference never had.** The owner pointed out that an item carries a **second name**: `Block of Gold` has the id `minecraft:gold_block`, which is EMC's word order exactly. That form is now attached to each container item as an **alias**, so these five confirm from their own containers and the seed holds them. The finding above stands — inference still cannot reorder words — but the conclusion drawn from it was wrong: the answer was not a cleverer scorer or a manual teach command, it was **using evidence the record already carried**. Measured over 224 real shops before building it: sign text matched both name forms 131 times, the id form alone 5 times, the display name alone 0 times.
 
+**Dated note, 2026-11-02 (D-52) — two tie-breaks and one limit, from a 1,214-text scan.** None contradicts a test row.
+- **Ties:** of names that fit equally (same last-word and skipped-word score), more sign words equal to their word wins, then more sign words that start their word. `Flow Pattern` is Flow, not Flower; `Smth Stone Slab` is Smooth Stone, not Smooth Sandstone; `We Copper Grate` is Weathered, not Waxed. `W Chisel Copper` still ties, and is settled by a name checked by hand.
+- **A one-word sign must be the name's last word.** `Membrane` is still Phantom Membrane, while `Cold` no longer becomes Cobbled Deepslate.
+- **The game's names are tried first for every export but the Shopkeeper file**, and items sharing a display name are named by their id (`Creeper Banner Pattern`), so `Creeper Pattern` resolves.
+
 **Known limitation, same note — a wrong catalog alias can still move an item.** Shopkeeper's `items.xml` lists `Melon` as EMC's name for **Melon Slice**; the owner disproved it in game (a slice sign renders `Melon Slice`), so a barrel of melon *blocks* — Minecraft's `Melon` — exports as slices. A guard refusing the rename for "generic" names was written and **reverted**: it broke `Clay`, where the identical-looking alias is correct, and no name-based rule separates the two. Half-fixing it gains nothing either, since Shopkeeper's importer applies the same alias to whatever name the CSV carries. The fix belongs in the catalog.
 
 ## 5. Test table

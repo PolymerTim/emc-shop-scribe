@@ -40,9 +40,23 @@ public final class CaptureService {
 	 * @return true when the record was written
 	 */
 	public static boolean append(Minecraft client, CaptureRecord record) {
+		boolean written = write(client, record);
+
+		if (written) {
+			RecordingState.countCapture();
+		}
+
+		return written;
+	}
+
+	/** The same for an area scan's record, which keeps its own count rather than the recording session's. */
+	public static boolean appendScan(Minecraft client, CaptureRecord record) {
+		return write(client, record);
+	}
+
+	private static boolean write(Minecraft client, CaptureRecord record) {
 		try {
 			log(client).append(record);
-			RecordingState.countCapture();
 			return true;
 		} catch (IOException e) {
 			LOGGER.error("Could not write a capture to {}", logFile(client), e);

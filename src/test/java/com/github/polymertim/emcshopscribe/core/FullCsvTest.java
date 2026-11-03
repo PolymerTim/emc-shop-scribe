@@ -16,7 +16,7 @@ class FullCsvTest {
 	@Test
 	@DisplayName("one row per record, in capture order, with every column filled")
 	void oneRowPerRecord() {
-		String csv = FullCsv.render(List.of(record(), scanRecord()));
+		String csv = FullCsv.render(List.of(record(), scanRecord()), ItemNames.NONE);
 		List<String> lines = csv.lines().toList();
 
 		assertEquals(3, lines.size());
@@ -29,7 +29,7 @@ class FullCsvTest {
 		assertEquals("FierendenMDS-2", row.get(FullCsv.HEADERS.indexOf("Residence")));
 		assertEquals("B 10K : 1K S", row.get(FullCsv.HEADERS.indexOf("Sign Line 3")));
 		assertEquals("10000", row.get(FullCsv.HEADERS.indexOf("Buy")));
-		assertEquals("Deepslate Lapis Lazuli Ore", row.get(FullCsv.HEADERS.indexOf("Item")));
+		assertEquals("Deepslate Lapis Lazuli Ore", row.get(FullCsv.HEADERS.indexOf("Item At Capture")));
 		assertEquals("17 × Deepslate Lapis Lazuli Ore", row.get(FullCsv.HEADERS.indexOf("Contents")));
 		assertEquals("yes", row.get(FullCsv.HEADERS.indexOf("Feeder")));
 	}
@@ -41,7 +41,7 @@ class FullCsvTest {
 	@Test
 	@DisplayName("a record with no container leaves those columns empty rather than being dropped")
 	void scanRecordsSurvive() {
-		List<String> row = cells(FullCsv.render(List.of(scanRecord())).lines().toList().get(1));
+		List<String> row = cells(FullCsv.render(List.of(scanRecord()), ItemNames.NONE).lines().toList().get(1));
 
 		assertEquals("scan", row.get(FullCsv.HEADERS.indexOf("Mode")));
 		assertEquals("", row.get(FullCsv.HEADERS.indexOf("Container X")));
@@ -52,12 +52,26 @@ class FullCsvTest {
 	@Test
 	@DisplayName("a parse note holding a comma stays one cell")
 	void commasStayInsideTheirCell() {
-		String line = FullCsv.render(List.of(record())).lines().toList().get(1);
+		String line = FullCsv.render(List.of(record()), ItemNames.NONE).lines().toList().get(1);
 		List<String> row = cells(line);
 
 		assertTrue(line.contains("\"linked to the container below the sign; EMC's priority rule"), line);
 		assertEquals(FullCsv.HEADERS.size(), row.size());
 		assertTrue(row.get(FullCsv.HEADERS.indexOf("Parse Notes")).contains("and the one above the sign"), line);
+	}
+
+	@Test
+	@DisplayName("the name columns are worked out when the file is written, from the container where it proved the item")
+	void namesFromTheContainer() {
+		GameNames game = GameNames.of(List.of("minecraft:deepslate_lapis_ore"),
+				java.util.Map.of("block.minecraft.deepslate_lapis_ore", "Deepslate Lapis Lazuli Ore"));
+		List<String> row = cells(FullCsv.render(List.of(record()), new ItemNames(game, null, new LearnedDictionary()))
+				.lines().toList().get(1));
+
+		assertEquals("Deepslate Lapis Lazuli Ore", row.get(FullCsv.HEADERS.indexOf("Minecraft Name")));
+		assertEquals("minecraft:deepslate_lapis_ore", row.get(FullCsv.HEADERS.indexOf("Minecraft ID")));
+		assertEquals("CONFIRMED", row.get(FullCsv.HEADERS.indexOf("Resolution")));
+		assertEquals("", row.get(FullCsv.HEADERS.indexOf("Shopkeeper Name")));
 	}
 
 	private static CaptureRecord record() {

@@ -21,6 +21,22 @@ import org.junit.jupiter.api.io.TempDir;
 class LearnedDictionaryTest {
 
 	@Test
+	@DisplayName("names checked by hand ship beside the proved ones and never share a sign text with them (D-52)")
+	void reviewedNames(@TempDir Path dir) throws IOException {
+		java.util.Map<String, String> reviewed = new java.util.HashMap<>();
+		java.util.Map<String, String> proved = new java.util.HashMap<>();
+		LearnedDictionary.readResource(SeedDictionary.REVIEWED_RESOURCE, reviewed);
+		LearnedDictionary.readResource(SeedDictionary.RESOURCE, proved);
+		LearnedDictionary fresh = LearnedDictionary.load(dir.resolve("learned-names.properties"));
+
+		assertFalse(reviewed.isEmpty());
+		assertTrue(java.util.Collections.disjoint(reviewed.keySet(), proved.keySet()), "shared: " + reviewed.keySet());
+		assertEquals(reviewed.size() + proved.size(), fresh.seedSize());
+		assertEquals(java.util.Optional.of("Frog Spawn Egg"), fresh.lookup("Cold"));
+		reviewed.keySet().forEach(key -> assertEquals(Catalog.normalize(key), key, "keys are stored normalized"));
+	}
+
+	@Test
 	@DisplayName("the shipped seed answers when the player has learned nothing")
 	void seedAnswersOnAFreshInstall(@TempDir Path dir) throws IOException {
 		LearnedDictionary fresh = LearnedDictionary.load(dir.resolve("learned-names.properties"));

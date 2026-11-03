@@ -86,6 +86,8 @@ public final class ContainerWatcher {
 
 		ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> onScreenOpened(screen));
 
+		// An EMC server hop fires only the join (D-50).
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> forget());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forget());
 	}
 

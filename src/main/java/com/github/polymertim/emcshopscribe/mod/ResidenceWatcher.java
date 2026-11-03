@@ -1,10 +1,15 @@
 package com.github.polymertim.emcshopscribe.mod;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import com.github.polymertim.emcshopscribe.core.CaptureRecord;
 import com.github.polymertim.emcshopscribe.core.ResidenceChat;
+import com.github.polymertim.emcshopscribe.core.TownGrid;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,9 +23,9 @@ import org.slf4j.LoggerFactory;
  * already on their screen. Parsing lives in {@code …core.ResidenceChat}; this class is only the
  * wiring: which events carry chat, and when the cached residence stops being true.
  *
- * <p>The cache is dropped on disconnect (which includes every EMC server hop) and ignored outside
- * the dimension it was read in — a residence belongs to the world it was announced in, and a
- * capture in the Nether must not inherit the town's address.
+ * <p>The cache is dropped on every join as well as on disconnect, because an EMC server hop fires
+ * only the join (D-50), and ignored outside the dimension it was read in — a residence belongs to
+ * the world it was announced in, and a capture in the Nether must not inherit the town's address.
  */
 public final class ResidenceWatcher {
 
@@ -30,6 +35,12 @@ public final class ResidenceWatcher {
 
 	private static CaptureRecord.Residence residence;
 	private static String dimension;
+
+	/** Every block shown on this server, for the area scan: where the player stood, and what it said. */
+	private static final List<Note> NOTES = new ArrayList<>();
+
+	private record Note(String dim, BlockPos at, CaptureRecord.Residence residence) {
+	}
 
 	private ResidenceWatcher() {
 	}
@@ -47,6 +58,7 @@ public final class ResidenceWatcher {
 		// residence block relayed as player chat is still the block the player asked for.
 		ClientReceiveMessageEvents.CHAT.register((message, signedMessage, sender, params, timestamp) -> accept(message));
 
+		ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> forget());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> forget());
 	}
 
@@ -59,10 +71,30 @@ public final class ResidenceWatcher {
 		return residence != null && dimension != null && dimension.equals(dim) ? residence : null;
 	}
 
+	/**
+	 * {@return the newest residence shown while the player stood on this plot, or null}
+	 *
+	 * <p>For the area scan (D-47, D-51): {@code /res info} names the residence underfoot at that moment,
+	 * so it says nothing about any other plot, and it stays true of this one after the player has run
+	 * it on another. It lasts until they leave the server.
+	 */
+	public static synchronized CaptureRecord.Residence currentOn(String dim, TownGrid.Plot plot) {
+		for (int i = NOTES.size() - 1; i >= 0; i--) {
+			Note note = NOTES.get(i);
+
+			if (note.dim().equals(dim) && plot.contains(note.at().getX(), note.at().getZ())) {
+				return note.residence();
+			}
+		}
+
+		return null;
+	}
+
 	/** Forgets the cached residence — a new connection is a new place until proven otherwise. */
 	public static synchronized void forget() {
 		residence = null;
 		dimension = null;
+		NOTES.clear();
 		// And forget any half-read block. A disconnect between "Residence: …" and "Address: …"
 		// would otherwise leave the reader mid-block, so the first labelled line after reconnecting
 		// — on a different server, possibly a different town — would finish a block begun before it.
@@ -84,6 +116,12 @@ public final class ResidenceWatcher {
 	private static synchronized void remember(CaptureRecord.Residence found) {
 		residence = found;
 		dimension = currentDimension();
+		Minecraft client = Minecraft.getInstance();
+
+		if (client.player != null && dimension != null) {
+			NOTES.add(new Note(dimension, client.player.blockPosition(), found));
+		}
+
 		LOGGER.info("Residence noted from chat: {} (owner {}, address {})",
 				found.name(), found.owner(), found.address());
 	}

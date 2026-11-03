@@ -15,15 +15,10 @@ import java.util.function.Consumer;
  * owns where the file lives and when it is read.
  *
  * <p><b>Deliberately tiny.</b> Every key here earns its place by being something only the player
- * knows (their other accounts, where their catalog lives) or something the staff answer may set
- * (the Mode 2 restrictions). Notably absent: {@code recording} — that is runtime state with no
- * config key at all (D-15), so yesterday's forgotten switch can never still be on today.
- *
- * <p><b>Mode 2 is hard-disabled here, not just defaulted off</b> (D-03): {@link #MODE_2_AVAILABLE}
- * is false until EMC staff approve the area scan, and {@link #mode2Enabled()} reads through it, so
- * a player who sets the key to true still gets a mod that only captures containers they open. The
- * key exists anyway because the answer is expected to arrive as conditions, not as a redesign — and
- * because a file that hides the switch is a file that hides what the mod could do.
+ * knows (their other accounts, where their catalog lives). Notably absent: {@code recording} — that
+ * is runtime state with no config key at all (D-15), so yesterday's forgotten switch can never still
+ * be on today. Also absent: any area-scan setting. Its limits are the conditions it exists under, so
+ * they are constants in the build rather than values a file could change (D-47).
  *
  * <p>The file is a plain {@code key = value} text file, parsed by hand rather than by
  * {@link java.util.Properties}: Properties treats a backslash as an escape, which silently mangles
@@ -33,15 +28,14 @@ public record Config(
 		List<String> myAccounts,
 		String catalogPath,
 		boolean captureOnlyMyShopsRequested,
-		boolean mode2Requested,
-		boolean mode2LineOfSight,
-		boolean mode2OwnResOnly,
-		int mode2Range,
 		boolean exportIncludeInferred,
 		int exportStalenessDays) {
 
-	/** Flipped only when EMC staff approve the area scan (D-03). */
-	public static final boolean MODE_2_AVAILABLE = false;
+	/**
+	 * Whether {@code /scribe scan on} does anything. True since staff said they would approve a
+	 * limited-range scan, on the terms in D-47. Release still needs their approval.
+	 */
+	public static final boolean MODE_2_AVAILABLE = true;
 
 	/**
 	 * Whether recording <b>somebody else's</b> shop may be switched on at all (D-36).
@@ -62,10 +56,6 @@ public record Config(
 	public static final String KEY_MY_ACCOUNTS = "myAccounts";
 	public static final String KEY_CATALOG_PATH = "catalog.path";
 	public static final String KEY_CAPTURE_ONLY_MY_SHOPS = "capture.onlyMyShops";
-	public static final String KEY_MODE2_ENABLED = "mode2.enabled";
-	public static final String KEY_MODE2_LINE_OF_SIGHT = "mode2.lineOfSight";
-	public static final String KEY_MODE2_OWN_RES_ONLY = "mode2.ownResOnly";
-	public static final String KEY_MODE2_RANGE = "mode2.range";
 	public static final String KEY_EXPORT_INCLUDE_INFERRED = "export.includeInferred";
 	public static final String KEY_EXPORT_STALENESS_DAYS = "export.stalenessDays";
 
@@ -76,15 +66,7 @@ public record Config(
 
 	/** {@return the settings a fresh install runs with} */
 	public static Config defaults() {
-		return new Config(List.of(), "", true, false, true, true, 32, true, 30);
-	}
-
-	/**
-	 * {@return whether Mode 2 may run at all} False until the staff answer is folded in, whatever
-	 * the config file says — see {@link #MODE_2_AVAILABLE}.
-	 */
-	public boolean mode2Enabled() {
-		return MODE_2_AVAILABLE && mode2Requested;
+		return new Config(List.of(), "", true, true, 30);
 	}
 
 	/**
@@ -137,10 +119,6 @@ public record Config(
 				accountList(values.get(KEY_MY_ACCOUNTS)),
 				values.getOrDefault(KEY_CATALOG_PATH, defaults.catalogPath()),
 				bool(values, KEY_CAPTURE_ONLY_MY_SHOPS, defaults.captureOnlyMyShopsRequested(), onProblem),
-				bool(values, KEY_MODE2_ENABLED, defaults.mode2Requested(), onProblem),
-				bool(values, KEY_MODE2_LINE_OF_SIGHT, defaults.mode2LineOfSight(), onProblem),
-				bool(values, KEY_MODE2_OWN_RES_ONLY, defaults.mode2OwnResOnly(), onProblem),
-				number(values, KEY_MODE2_RANGE, defaults.mode2Range(), onProblem),
 				bool(values, KEY_EXPORT_INCLUDE_INFERRED, defaults.exportIncludeInferred(), onProblem),
 				number(values, KEY_EXPORT_STALENESS_DAYS, defaults.exportStalenessDays(), onProblem));
 	}
@@ -271,14 +249,9 @@ public record Config(
 		out.append("# The mod works without it — names are then recorded exactly as the sign shows them.\n");
 		out.append(KEY_CATALOG_PATH).append(" = ").append(catalogPath).append("\n\n");
 
-		out.append("# Area scan (Mode 2): reading shop signs around you without opening containers.\n");
-		out.append("# It is switched OFF in this build no matter what you put here. EMC staff approved\n");
-		out.append("# recording the container you open (2026-08-10); the area scan was not part of that\n");
-		out.append("# and has to be asked separately. The settings below are what it would obey.\n");
-		out.append(KEY_MODE2_ENABLED).append(" = ").append(mode2Requested).append("\n");
-		out.append(KEY_MODE2_LINE_OF_SIGHT).append(" = ").append(mode2LineOfSight).append("\n");
-		out.append(KEY_MODE2_OWN_RES_ONLY).append(" = ").append(mode2OwnResOnly).append("\n");
-		out.append(KEY_MODE2_RANGE).append(" = ").append(mode2Range).append("\n\n");
+		out.append("# The area scan (/scribe scan on) has no settings. Its limits, 6 blocks and only the\n");
+		out.append("# plot you are standing on, are fixed in the build. Any mode2 lines still in this\n");
+		out.append("# file from an older version are ignored.\n\n");
 
 		out.append("# Exports. includeInferred keeps rows whose item name the mod worked out rather\n");
 		out.append("# than matched exactly.\n");

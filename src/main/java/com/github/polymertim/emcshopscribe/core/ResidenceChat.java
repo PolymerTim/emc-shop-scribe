@@ -69,7 +69,7 @@ public final class ResidenceChat {
 		String value = text.substring(colon + 1).strip();
 
 		switch (label) {
-			case "residence" -> name = emptyToNull(value);
+			case "residence" -> name = residenceOf(value);
 			case "owner" -> owner = emptyToNull(value);
 			case "address" -> address = digits(value);
 			default -> {
@@ -81,6 +81,19 @@ public final class ResidenceChat {
 		// The three fields the record wants come first and in this order, so a complete block is
 		// usually done well before its last line.
 		return name != null && owner != null && address != null ? finish() : Optional.empty();
+	}
+
+	/**
+	 * {@return the residence a name belongs to} Standing in a sub-zone, {@code /res info} names it
+	 * {@code Example-2.Storage}. The residence is the part before the dot, and a scan
+	 * tags a whole plot with what it is told, so keeping the sub-zone would put its name on every sign
+	 * on the plot (D-52). Residence names cannot contain a dot, which is why it is the separator.
+	 */
+	static String residenceOf(String value) {
+		String name = emptyToNull(value);
+		int dot = name == null ? -1 : name.indexOf('.');
+
+		return dot > 0 ? name.substring(0, dot) : name;
 	}
 
 	/** {@return whatever the block held, if it ended without ever completing} */

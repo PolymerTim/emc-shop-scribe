@@ -46,6 +46,12 @@ public final class SeedDictionary {
 	public static final String RESOURCE = "/emcshopscribe/seed-names.properties";
 
 	/**
+	 * Names the owner checked by hand, which no container could prove (D-52): signs EMC renders the same
+	 * for several items, and variants. Edited by hand, never written by this class.
+	 */
+	public static final String REVIEWED_RESOURCE = "/emcshopscribe/reviewed-names.properties";
+
+	/**
 	 * @param entries              normalized sign text → Minecraft item name, sorted for a readable diff
 	 * @param conflicts            sign texts that confirmed as two different items — kept out of the
 	 *                             file entirely, because a dictionary that contradicts itself is worse

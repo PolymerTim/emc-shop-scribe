@@ -37,6 +37,7 @@ public final class ScribeFeedback {
 	private static int announceIn = -1;
 
 	private static Consumer<Component> sink = ScribeFeedback::toChatHud;
+	private static Consumer<Component> overlaySink = ScribeFeedback::toOverlay;
 
 	private ScribeFeedback() {
 	}
@@ -49,6 +50,11 @@ public final class ScribeFeedback {
 	 */
 	public static void redirect(Consumer<Component> replacement) {
 		sink = replacement == null ? ScribeFeedback::toChatHud : replacement;
+	}
+
+	/** The same seam for the line above the hotbar. Passing null restores it. */
+	public static void redirectOverlay(Consumer<Component> replacement) {
+		overlaySink = replacement == null ? ScribeFeedback::toOverlay : replacement;
 	}
 
 	public static void register() {
@@ -91,6 +97,27 @@ public final class ScribeFeedback {
 			send(client, "recording is off. /scribe on before restocking to capture your shops.",
 					ChatFormatting.GRAY);
 		}
+
+		String scanEnded = AreaScanner.takeStopNotice();
+
+		if (scanEnded != null) {
+			send(client, scanEnded, ChatFormatting.YELLOW);
+		}
+	}
+
+	/** What an area scan has to say as it goes: where it is reading, and what it just found (D-47). */
+	public static void scanNote(Minecraft client, String message, ChatFormatting colour) {
+		send(client, "scan: " + message, colour);
+	}
+
+	/**
+	 * A scan's running count, above the hotbar rather than in chat (D-51). A fast walk finds signs twice
+	 * a second, which would push everything else off the chat window. It shows whenever a sign is
+	 * recorded, so a scan left running still cannot write anything unseen.
+	 */
+	public static void scanCount(int signs) {
+		overlaySink.accept(Component.empty().append(PREFIX).append(Component.literal(
+				"scan: " + signs + " shop sign" + (signs == 1 ? "" : "s")).withStyle(ChatFormatting.GREEN)));
 	}
 
 	private static void tick(Minecraft client) {
@@ -117,6 +144,14 @@ public final class ScribeFeedback {
 	 * addServerSystemMessage}. This mod's lines are client-generated, always, so the first is the
 	 * honest one and the game's own API now says so.
 	 */
+	private static void toOverlay(Component message) {
+		Minecraft client = Minecraft.getInstance();
+
+		if (client != null && client.player != null) {
+			client.player.sendOverlayMessage(message);
+		}
+	}
+
 	private static void toChatHud(Component message) {
 		Minecraft client = Minecraft.getInstance();
 

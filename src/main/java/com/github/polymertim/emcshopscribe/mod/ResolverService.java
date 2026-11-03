@@ -1,20 +1,26 @@
 package com.github.polymertim.emcshopscribe.mod;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.UnaryOperator;
 
 import com.github.polymertim.emcshopscribe.core.CaptureRecord;
 import com.github.polymertim.emcshopscribe.core.Catalog;
 import com.github.polymertim.emcshopscribe.core.CatalogItem;
 import com.github.polymertim.emcshopscribe.core.ContainerCapture;
+import com.github.polymertim.emcshopscribe.core.GameNames;
+import com.github.polymertim.emcshopscribe.core.ItemNames;
+import com.github.polymertim.emcshopscribe.core.LayeredResolver;
 import com.github.polymertim.emcshopscribe.core.LearnedDictionary;
-import com.github.polymertim.emcshopscribe.core.NameResolver;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import org.slf4j.Logger;
@@ -28,8 +34,11 @@ import org.slf4j.LoggerFactory;
  * <b>never bundled</b> (D-06). Its path is the config's {@code catalog.path}, or else
  * {@code <game dir>/emcshopscribe/items.xml}; the {@code emcscribe.catalog} system property
  * overrides both, which is how the tests and the dev probes point at a copy. Absent or unreadable is
- * a supported state, not an error — captures still record the sign text verbatim and the export
- * lists them as unresolved, which is the graceful degradation D-06 asks for.
+ * a supported state, not an error, which is the graceful degradation D-06 asks for.
+ *
+ * <p>Behind it stand the game's own item names (D-51), read from the English language file inside the
+ * player's own Minecraft, so they are never bundled either and every Minecraft update brings its new
+ * items. English whatever language the game is set to, because signs are in English.
  */
 public final class ResolverService {
 
@@ -37,10 +46,13 @@ public final class ResolverService {
 
 	private static final String CATALOG_PROPERTY = "emcscribe.catalog";
 
+	private static final String ENGLISH = "/assets/minecraft/lang/en_us.json";
+
 	private static boolean loaded;
 	private static Catalog catalog;
 	private static LearnedDictionary dictionary;
-	private static NameResolver resolver;
+	private static LayeredResolver resolver;
+	private static GameNames gameNames;
 	private static Path dictionaryFile;
 
 	private ResolverService() {
@@ -61,7 +73,7 @@ public final class ResolverService {
 		load(client);
 
 		return (itemText, contents) -> {
-			var resolution = resolver.resolveWithContainerItems(itemText, typeItems(contents));
+			var resolution = resolver.resolve(itemText, typeItems(contents));
 
 			if (dictionary.hasUnsavedChanges()) {
 				save();
@@ -87,6 +99,12 @@ public final class ResolverService {
 		return loaded == null
 				? UnaryOperator.identity()
 				: name -> loaded.exact(name).map(CatalogItem::name).orElse(name);
+	}
+
+	/** {@return the names an export gives each sign's item (D-52), from the same catalog, dictionary and game names} */
+	public static synchronized ItemNames itemNames(Minecraft client) {
+		load(client);
+		return new ItemNames(gameNames, catalog, dictionary);
 	}
 
 	/**
@@ -119,6 +137,7 @@ public final class ResolverService {
 		catalog = null;
 		dictionary = null;
 		resolver = null;
+		gameNames = null;
 		dictionaryFile = null;
 	}
 
@@ -131,7 +150,8 @@ public final class ResolverService {
 		dictionaryFile = modDir.resolve("learned-names.properties");
 		catalog = loadCatalog(modDir, ConfigService.get(client).catalogPath());
 		dictionary = loadDictionary();
-		resolver = new NameResolver(catalog, dictionary);
+		gameNames = loadGameNames();
+		resolver = new LayeredResolver(catalog, dictionary, gameNames == null ? null : gameNames.catalog());
 		loaded = true;
 	}
 
@@ -143,7 +163,7 @@ public final class ResolverService {
 				: modDir.resolve("items.xml");
 
 		if (!Files.isReadable(file)) {
-			LOGGER.info("No item catalog at {} — sign names will be recorded but not resolved", file);
+			LOGGER.info("No item catalog at {} — using the game's own item names", file);
 			return null;
 		}
 
@@ -153,6 +173,26 @@ public final class ResolverService {
 			return loaded;
 		} catch (Exception e) {
 			LOGGER.warn("Could not read the item catalog at {} — continuing without it", file, e);
+			return null;
+		}
+	}
+
+	/** A failure here costs some names, never a capture. */
+	private static GameNames loadGameNames() {
+		try (InputStream english = Language.class.getResourceAsStream(ENGLISH)) {
+			if (english == null) {
+				LOGGER.warn("Could not find {} — continuing without the game's item names", ENGLISH);
+				return null;
+			}
+
+			Map<String, String> names = new HashMap<>();
+			Language.loadFromJson(english, names::put);
+			List<String> ids = BuiltInRegistries.ITEM.keySet().stream().map(Identifier::toString).toList();
+			GameNames loaded = GameNames.of(ids, names);
+			LOGGER.info("Loaded {} of the game's own item names", loaded == null ? 0 : loaded.catalog().size());
+			return loaded;
+		} catch (IOException | RuntimeException e) {
+			LOGGER.warn("Could not read the game's item names — continuing without them", e);
 			return null;
 		}
 	}

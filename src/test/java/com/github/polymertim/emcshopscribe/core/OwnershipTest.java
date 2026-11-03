@@ -53,7 +53,7 @@ class OwnershipTest {
 	@Test
 	@DisplayName("the accounts the config hands over are already the player's own login plus the list")
 	void configSuppliesTheSet() {
-		Config config = new Config(List.of("AltAccount"), "", true, false, true, true, 32, true, 30);
+		Config config = new Config(List.of("AltAccount"), "", true, true, 30);
 		Set<String> accounts = config.accountsFor("FierendenMDS");
 
 		assertTrue(Ownership.isMine("FierendenMDS", accounts), "your own login is always yours");

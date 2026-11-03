@@ -22,6 +22,7 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.WorldOptions;
@@ -218,11 +219,11 @@ public final class SignNbtProbe {
 
 	/** Exactly what the Phase 2 reader will do: flatten to plain lines plus (run, colour) pairs. */
 	private static void report(String label, SignBlockEntity sign) {
-		Component[] messages = sign.getFrontText().getMessages(false);
+		List<Component> messages = sign.getText(SignTextSlot.FRONT).getMessages(false);
 
-		for (int i = 0; i < messages.length; i++) {
-			LOGGER.info("PROBE: {} line {} plain=\"{}\" runs={}", label, i + 1, messages[i].getString(),
-					styledRuns(messages[i]));
+		for (int i = 0; i < messages.size(); i++) {
+			LOGGER.info("PROBE: {} line {} plain=\"{}\" runs={}", label, i + 1, messages.get(i).getString(),
+					styledRuns(messages.get(i)));
 		}
 	}
 

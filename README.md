@@ -14,7 +14,7 @@ On **2026-08-10** EMC staff (chickeneer) permitted the author to run this mod on
 
 - ✅ The author may test it on EMC. That is happening now, and it is the first time any of this has run on a real server.
 - ⛔ **It is not approved for anyone else to use, and it is not released.** If you have found this repository, please wait for the listing rather than taking the risk on your own account.
-- ⛔ **The area-scan mode is not approved and is switched off in code** — see the last item under [What it never does](#what-it-never-does). The permission covers recording containers you open, which is the only thing the message staff answered described.
+- 🧪 **The area scan is built and being tested by the author on the terms staff suggested.** Staff have said they would approve a limited-range version, and it still needs approval before release like the rest of the mod.
 
 The evidence behind the policy reading is in [`research/mod-policy-findings.md`](research/mod-policy-findings.md), and exactly what the permission does and does not cover is read out in decision D-28 ([`docs/DECISIONS.md`](docs/DECISIONS.md)). The correspondence itself was a private message and is not reproduced here.
 
@@ -29,17 +29,19 @@ While you have recording switched on, **opening one of your own shop containers*
 
 Each capture appends a line to a local log. `/scribe export` turns that log into three files: the CSV EMC Shopkeeper imports, a full spreadsheet of everything ever captured, and a short list of anything it could not identify.
 
+**The area scan** (`/scribe scan on`) is the other way in. It opens nothing: you go to a residence, switch it on and walk around, and it records the shop signs near you, with no stock, into a file of their own. It reads only inside a 13x13x13 cube centred on you (6 blocks each way, up to 10.4 at the corners), and only on the plot you are standing on, so it stops at the street even when a neighbour's sign is in reach. Those limits are fixed in the build. Other players' signs are recorded too, sign only, and a sign within reach is read even if a wall is in the way.
+
 ## What it never does
 
 This list is the design, not a disclaimer — the mod is built so that these are not choices it can make:
 
 - **It sends nothing.** No packets, no commands, no clicks, no movement, no automation. To the server it is a vanilla client. Its own `/scribe` command is handled inside your own game and never leaves it.
-- **It only records shops signed with your own account.** Somebody else's shop is skipped entirely — no record, and it says so on screen. This matters because of one real case: an EMC residence can set a flag that lets visitors open every container on it, and without this the mod would write down that player's stock. The restriction is compiled in, not a setting.
+- **It only records stock from shops signed with your own account.** Open somebody else's shop and it is skipped entirely — no record, and it says so on screen. This matters because of one real case: an EMC residence can set a flag that lets visitors open every container on it, and without this the mod would write down that player's stock. The restriction is compiled in, not a setting.
 - **It cannot read anyone else's container in the first place.** Not by policy — by physics. A Minecraft server only sends you the contents of a container you opened, so there is normally nothing to read; the flag above is the exception, and the line above closes it.
 - **It records nothing when recording is off**, which is how it starts every time you launch the game. Off means it does not even create its folder.
 - **It records nothing for a container with no shop sign on it.** Your storage room, your vault and your wild base are not shop data and never enter the log. There is deliberately no setting to widen this.
 - **Nothing is transmitted anywhere.** Every file it writes stays on your computer.
-- **Area scanning is switched off in code.** The mod contains the beginnings of a "read the shop signs around you" mode, and it is hard-disabled — setting it to true in the settings file changes nothing. The 2026-08-10 permission does **not** cover it: the message staff answered described only recording the container you open, and the privacy question the area scan raises has never been put to them and answered.
+- **The area scan never runs by itself and never reaches further than its limits.** It is off at every launch and ends when you leave a server. Signs that are not shops are counted and forgotten, never recorded.
 
 ## Installing
 
@@ -47,13 +49,13 @@ Not yet — see the status section. When it is allowed, it will need:
 
 | | |
 |---|---|
-| Minecraft | **26.2**, exactly — this build refuses to load on any other version |
-| Java | **25** (Minecraft 26.2 needs it) |
-| [Fabric Loader](https://fabricmc.net/use/installer/) | 0.19.3 or newer |
+| Minecraft | **26.3**, exactly — this build refuses to load on any other version |
+| Java | **25** (Minecraft 26.3 needs it) |
+| [Fabric Loader](https://fabricmc.net/use/installer/) | 0.20.1 or newer |
 | [Fabric API](https://modrinth.com/mod/fabric-api) | required, installed alongside |
 
-Playing on an older client? Empire Minecraft runs ViaBackwards, so a 1.21.x client still connects to
-the 26.2 server — but this mod is compiled per Minecraft version, and only 26.2 is maintained. The
+Playing on an older client? Empire Minecraft runs ViaBackwards, so an older client may still connect,
+but this mod is compiled per Minecraft version, and only 26.3 is maintained. The
 last 1.21.11 build is frozen at the `mc-1.21.11` tag and still works on a 1.21.11 client; it just
 receives no further fixes. Be aware that an old client is shown *substituted* items for anything
 added since 1.21.11, so a stocktaking mod running there can record the wrong item without saying so.
@@ -65,7 +67,9 @@ Then the mod's `.jar` goes in your `mods` folder. It is client-side only: nothin
 | Command | What it does |
 |---|---|
 | `/scribe on` | Start recording. Now walk your shop opening containers — every shop container you open is captured, and each one says so in chat. |
-| `/scribe off` | Stop. Nothing further is written. |
+| `/scribe off` | Stop, including any area scan. Nothing further is written. |
+| `/scribe scan on` | Start an area scan, then walk the residence. Run `/res info` once on each plot, at any point, to tag all its signs with the residence. The running count shows above your hotbar. |
+| `/scribe scan off` | Stop the scan and say how many shop signs it recorded. `/scribe export` then writes `scanned-signs.csv`. |
 | `/scribe status` | Is it recording, how much has it captured, where are the files, which residence and server would a capture be tagged with, and is the item catalog loaded. |
 | `/scribe export` | Write the three export files from **this stocktaking session** — everything captured since you started Minecraft — and say what came out. If nothing was captured this session it covers your most recent walk instead, and says so. |
 | `/scribe export all` | The same, over every capture in the log. |
@@ -86,8 +90,9 @@ All in `<your Minecraft folder>/emcshopscribe/`:
 | `config.properties` | Your settings, with an explanation attached to every line. Created the first time you run `/scribe on` or `/scribe status`. |
 | `learned-names.properties` | Sign shorthand the mod has worked out from your own containers (`Dpslt Lapis Ore` → `Deepslate Lapis Lazuli Ore`), so it recognises the same sign next time without the container open. |
 | `shopkeeper-inventory.csv` | The import file for EMC Shopkeeper. Written by `/scribe export`. |
-| `all-captures.csv` | Every capture ever, flattened into a spreadsheet — the file to look at when a number seems wrong. |
+| `all-captures.csv` | Every capture ever, flattened into a spreadsheet — the file to look at when a number seems wrong. Each item is named by Minecraft's name and id, and by Shopkeeper's name if you have its catalog, beside the sign's own text. |
 | `unresolved.txt` | Shops the mod could not identify, and what to do about each (usually: open that container while recording, which teaches it). |
+| `scanned-signs.csv` | What area scans found: one row per shop sign, no stock, CHOOSE signs included. Never part of the Shopkeeper import. Names each item the same four ways and gives the price of one item, so shops can be compared. A name the mod cannot work out is left blank. |
 
 The export files are overwritten each time rather than dated, so there is only ever one of each to pick in an import dialog.
 
@@ -100,13 +105,12 @@ The export files are overwritten each time rather than dated, so there is only e
 | `export.includeInferred` | `true` | Keep rows whose item name the mod worked out rather than matched exactly. |
 | `capture.onlyMyShops` | `true` | Only record shops whose sign carries one of your accounts. **On, and it cannot be switched off in this build** — see "what it never does". |
 | `export.stalenessDays` | `30` | How far back `/scribe export days` reaches when you do not give it a number. It no longer drops anything from an ordinary export. |
-| `mode2.*` | off | The area-scan settings. Present so the file shows what the mod could do and what conditions it is ready to obey; they change nothing in this build. |
 
 ## Item names, and why the catalog matters
 
-EMC abbreviates item names to fit a sign: `Lime Gl Tcotta`, `Cr Deepslt Tiles`, `Dpslt Lapis Ore`. The mod expands these four ways — an exact match, a name it has learned from one of your own containers, **a dictionary of 225 abbreviations it ships with**, or by working out which item name the shorthand could be an abbreviation of. When it cannot tell, it says so rather than guessing.
+EMC abbreviates item names to fit a sign: `Lime Gl Tcotta`, `Cr Deepslt Tiles`, `Dpslt Lapis Ore`. The mod expands these four ways — an exact match, a name it has learned from one of your own containers, **a dictionary of 236 abbreviations it ships with**, or by working out which item name the shorthand could be an abbreviation of. The names it works from are Minecraft's own, read from your copy of the game, so every update brings its new items. When it cannot tell, it says so rather than guessing.
 
-The built-in dictionary was built by walking a real 226-shop residence and reading each sign against the container it sells from, so every pair in it was confirmed by what was actually in the barrel — none is a guess. Anything you confirm yourself takes precedence over it, and your own file only ever holds what you found.
+The built-in dictionary was built by walking a real residence of about 240 shops and reading each sign against the container it sells from, so every pair in it was confirmed by what was actually in the barrel — none is a guess. Anything you confirm yourself takes precedence over it, and your own file only ever holds what you found.
 
 To write the item names **EMC Shopkeeper itself uses**, point `catalog.path` at that program's `items.xml`. Without it the mod writes Minecraft's own names, which Shopkeeper's importer may not recognise — `/scribe export` warns you when that is the case.
 
@@ -114,7 +118,7 @@ That file is deliberately **not** bundled with this mod: its data traces back to
 
 ## Building from source
 
-Needs a **JDK 25** — Minecraft 26.2 targets it. From the repository root:
+Needs a **JDK 25** — Minecraft 26.3 targets it. From the repository root:
 
 ```bash
 ./gradlew build

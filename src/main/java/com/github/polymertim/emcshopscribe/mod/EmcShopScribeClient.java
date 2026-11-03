@@ -29,6 +29,8 @@ public class EmcShopScribeClient implements ClientModInitializer {
 		RecordingState.sessionStart();
 		ScribeCommand.register();
 		ContainerWatcher.register();
+		// Mode 2, which like recording does nothing until the player switches it on (D-47).
+		AreaScanner.register();
 		// Passive listeners for the two tags a record carries besides its own coordinates: which
 		// residence the player was last shown, and which EMC sub-server they are on (§5).
 		ResidenceWatcher.register();

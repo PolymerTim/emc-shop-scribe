@@ -21,6 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.PlainSignBlock;
 import net.minecraft.world.level.block.WallSignBlock;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -142,6 +143,11 @@ public final class SignReader {
 		return new Position(pos.getX(), pos.getY(), pos.getZ());
 	}
 
+	/** {@return the sign at this position, or empty unless it is a kind of sign EMC can make a shop of} */
+	public static Optional<CaptureRecord.SignSnapshot> readShopCapable(Level world, BlockPos pos) {
+		return isShopCapableSign(world.getBlockState(pos)) ? read(world, pos) : Optional.empty();
+	}
+
 	/** {@return the sign at this position, or empty when the block is not a sign} */
 	public static Optional<CaptureRecord.SignSnapshot> read(Level world, BlockPos pos) {
 		if (!(world.getBlockEntity(pos) instanceof SignBlockEntity sign)) {
@@ -149,8 +155,8 @@ public final class SignReader {
 		}
 
 		BlockState state = world.getBlockState(pos);
-		Component[] front = sign.getFrontText().getMessages(false);
-		Component[] back = sign.getBackText().getMessages(false);
+		List<Component> front = sign.getText(SignTextSlot.FRONT).getMessages(false);
+		List<Component> back = sign.getText(SignTextSlot.BACK).getMessages(false);
 
 		return Optional.of(new CaptureRecord.SignSnapshot(
 				new Position(pos.getX(), pos.getY(), pos.getZ()),
@@ -172,8 +178,8 @@ public final class SignReader {
 				: null;
 	}
 
-	private static List<String> plainLines(Component[] messages) {
-		List<String> lines = new ArrayList<>(messages.length);
+	private static List<String> plainLines(List<Component> messages) {
+		List<String> lines = new ArrayList<>(messages.size());
 
 		for (Component message : messages) {
 			lines.add(message.getString());
@@ -183,8 +189,8 @@ public final class SignReader {
 	}
 
 	/** The (text, colour) runs of each line — the buy-green / sell-red evidence the parser scores. */
-	private static List<List<StyledRun>> styledLines(Component[] messages) {
-		List<List<StyledRun>> lines = new ArrayList<>(messages.length);
+	private static List<List<StyledRun>> styledLines(List<Component> messages) {
+		List<List<StyledRun>> lines = new ArrayList<>(messages.size());
 
 		for (Component message : messages) {
 			List<StyledRun> runs = new ArrayList<>();

@@ -13,15 +13,20 @@ import com.github.polymertim.emcshopscribe.core.CaptureLog;
 import com.github.polymertim.emcshopscribe.core.CaptureRecord;
 import com.github.polymertim.emcshopscribe.core.Config;
 import com.github.polymertim.emcshopscribe.core.ExportScope;
+import com.github.polymertim.emcshopscribe.core.ScanCsv;
 import com.github.polymertim.emcshopscribe.core.ShopkeeperCsv;
+import com.github.polymertim.emcshopscribe.mod.AreaScanner;
 import com.github.polymertim.emcshopscribe.mod.CaptureService;
 import com.github.polymertim.emcshopscribe.mod.ConfigService;
 import com.github.polymertim.emcshopscribe.mod.ExportService;
 import com.github.polymertim.emcshopscribe.mod.RecordingState;
+import com.github.polymertim.emcshopscribe.mod.ResidenceWatcher;
 import com.github.polymertim.emcshopscribe.mod.ResolverService;
 import com.github.polymertim.emcshopscribe.mod.ScribeCommand;
 import com.github.polymertim.emcshopscribe.mod.ScribeFeedback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -174,6 +179,31 @@ public final class CaptureProbe {
 	private static final BlockPos SHARED_SIGN_WALL = new BlockPos(20, -60, 1);
 	private static final BlockPos SHARED_SIGN_TOP = new BlockPos(20, -59, 0);
 
+	/**
+	 * The area-scan scene (D-47), on smp5's grid: the player stands at the east edge of the plot at
+	 * x 10-69, so the cube reaches across the 4-wide street to the next plot. That is the arrangement
+	 * the radius alone gets wrong.
+	 */
+	private static final BlockPos SCAN_PLAYER = new BlockPos(69, -60, 30);
+	private static final BlockPos SCAN_NEAR = new BlockPos(65, -60, 30);
+	/** 6 away on all three axes: in the cube, 10.4 blocks away, and outside any 6-block sphere. */
+	private static final BlockPos SCAN_CORNER = new BlockPos(63, -54, 36);
+	private static final BlockPos SCAN_FOREIGN = new BlockPos(66, -60, 30);
+	private static final BlockPos SCAN_NOT_SHOP = new BlockPos(67, -60, 30);
+	private static final BlockPos SCAN_TAGGED = new BlockPos(64, -60, 30);
+	/** 7 away on one axis, and nothing else wrong with it. */
+	private static final BlockPos SCAN_TOO_FAR = new BlockPos(62, -60, 30);
+	private static final BlockPos SCAN_STREET = new BlockPos(71, -60, 30);
+	private static final BlockPos SCAN_NEIGHBOUR = new BlockPos(74, -60, 30);
+	/** A CHOOSE sign: a shop with no item on it, recorded with its price (D-52). */
+	private static final BlockPos SCAN_CHOOSE = new BlockPos(65, -60, 33);
+	private static final String CHOOSE_TEXT = "[CHOOSE]";
+	private static final String SCAN_STRANGER = "SomeStranger";
+
+	private static int recordsBeforeScan;
+	private static long logBytesBeforeScanStop;
+	private static long logBytesAfterArrival;
+
 	/** The tagging scene is not built out of blocks — it is what EMC tells the client (§5). */
 	private static final String TAB_HEADER = "Empire Minecraft » SMP5";
 	private static final String EXPECTED_SERVER = "smp5";
@@ -188,6 +218,20 @@ public final class CaptureProbe {
 			"Address: 5496",
 			"Derelict Status: In 30 days",
 			"Area Flags: -container{+preview|-lectern}, +move, -use",
+	};
+
+	/**
+	 * What {@code /res info} shows on the plot next door, so the two plots' tags can be told apart. It
+	 * names a sub-zone, as EMC does when the player stands in one, and the plot is tagged with the
+	 * residence before the dot (D-52).
+	 */
+	private static final String[] RES_INFO_NEIGHBOUR = {
+			"~~  Residence Info  ~~",
+			"Residence: ProbeNeighbour-1.Market",
+			"Owner: " + "SomeStranger",
+			"Address: 5588",
+			"Derelict Status: In 30 days",
+			"Area Flags: -container, +move, -use",
 	};
 
 	/** The working spelling the sign probe established — messages as native NBT text components. */
@@ -208,6 +252,9 @@ public final class CaptureProbe {
 	/** Everything the mod said in chat since the last check — see {@link #chatSinceLastCheck()}. */
 	private static final List<String> CHAT = new ArrayList<>();
 
+	/** Everything the mod showed above the hotbar, kept apart so a check can tell the two routes apart. */
+	private static final List<String> OVERLAY = new ArrayList<>();
+
 	/** Case 9's baseline: the log's size the moment recording was switched off. */
 	private static long logBytesBeforeOff;
 
@@ -227,7 +274,8 @@ public final class CaptureProbe {
 	}
 
 	public static void register() {
-		LOGGER.info("PROBE: capture probe armed — will build a scene, drive thirteen cases and stop the game.");
+		LOGGER.info("PROBE: capture probe armed — will build a scene, drive fourteen cases and stop the game.");
+		ScribeFeedback.redirectOverlay(message -> OVERLAY.add(message.getString()));
 		ScribeFeedback.redirect(message -> {
 			String line = message.getString();
 			CHAT.add(line);
@@ -553,7 +601,56 @@ public final class CaptureProbe {
 			case 990 -> close(client);
 			case 1010 -> checkForeignShopNotRecorded(client);
 
-			case 1030 -> finish(client);
+			// Case 14 — the area scan (D-47). Case 8's fabricated tab header makes this smp5, whose grid
+			// has a plot at x 10-69, a 4-wide street at x 70-73 and the next plot from x 74. First a
+			// /res info read in the street at x=3, which must not tag anything on a plot.
+			case 1015 -> {
+				// Case 8 read a /res info at x=20, on this plot, and a plot keeps its tag for the whole visit.
+				ResidenceWatcher.forget();
+				serverCommand(client, "tp @p 3.5 -60 3.5 180 0");
+			}
+			case 1022 -> sendResidenceInfo(client);
+			case 1030 -> serverCommand(client, "tp @p " + (SCAN_PLAYER.getX() + 0.5) + " -60 " + (SCAN_PLAYER.getZ() + 0.5) + " 180 0");
+			case 1040 -> buildScanScene(client);
+			case 1070 -> {
+				chatSinceLastCheck();
+				recordsBeforeScan = readLog(client).size();
+			}
+			case 1090 -> checkNoScanNoRecords(client);
+			case 1092 -> {
+				String line = AreaScanner.start(client);
+				expectChat(line, "Area scan ON", "13-block cube", "/res info");
+			}
+			case 1120 -> checkWrongDimensionReadsNothing(client);
+			case 1122 -> AreaScanner.treatAsTown(client.level.dimension().identifier().toString());
+			case 1160 -> checkScanReadsOnlyTheCubeOnThisPlot(client);
+			case 1162 -> sendResidenceInfo(client);
+			case 1175 -> placeScanSign(client, SCAN_TAGGED, SIGN_OWNER, "Scan Tagged");
+			case 1210 -> checkTagAppliesOnThisPlot(client);
+			case 1212 -> serverCommand(client, "tp @p 72.5 -60 30.5 180 0");
+			case 1250 -> checkStreetReadsNothing(client);
+			case 1252 -> serverCommand(client, "tp @p 76.5 -60 30.5 180 0");
+			case 1280 -> checkNeighbouringPlotIsItsOwnPlace(client);
+			case 1282 -> sendResidenceInfo(client, RES_INFO_NEIGHBOUR);
+			case 1300 -> checkTagReachesBackOnThisPlotOnly(client);
+			case 1302 -> serverCommand(client, "tp @p " + (SCAN_PLAYER.getX() + 0.5) + " -60 " + (SCAN_PLAYER.getZ() + 0.5) + " 180 0");
+			case 1306 -> placeScanSign(client, new BlockPos(68, -60, 30), SIGN_OWNER, "Scan Return");
+			case 1340 -> checkPlotKeepsItsTag(client);
+			case 1342 -> checkScanExport(client);
+			case 1344 -> {
+				expectChat(AreaScanner.stop(), "Area scan stopped", "7 shop signs recorded", ExportService.SCAN_FILE);
+				logBytesBeforeScanStop = CaptureService.logBytes(client);
+			}
+			case 1346 -> placeScanSign(client, new BlockPos(68, -60, 31), SIGN_OWNER, "Scan After Stop");
+			case 1380 -> checkStoppedScanWritesNothing(client);
+			case 1382 -> expectChat(AreaScanner.start(client), "Area scan ON");
+			case 1384 -> sendResidenceInfo(client);
+			case 1410 -> arriveOnAnotherServer(client);
+			case 1412 -> placeScanSign(client, new BlockPos(68, -60, 32), SIGN_OWNER, "Scan After Hop");
+			case 1490 -> checkArrivalEndedTheScan(client);
+			case 1492 -> checkGameNames(client);
+
+			case 1510 -> finish(client);
 			default -> {
 			}
 		}
@@ -787,7 +884,6 @@ public final class CaptureProbe {
 			Config written = Config.parse(Files.readString(file, StandardCharsets.UTF_8), CaptureProbe::fail);
 
 			expect("a fresh settings file holds the defaults", Config.defaults(), written);
-			expect("Mode 2 stays unavailable however it is written", false, written.mode2Enabled());
 			LOGGER.info("PROBE: settings file written to {}", file);
 		} catch (IOException e) {
 			fail("could not read " + file + ": " + e);
@@ -805,7 +901,7 @@ public final class CaptureProbe {
 	 */
 	private static void configureAccounts(Minecraft client, String accounts) {
 		Path file = ConfigService.configFile(client);
-		Config config = new Config(List.of(accounts), "", true, false, true, true, 32, true, 30);
+		Config config = new Config(List.of(accounts), "", true, true, 30);
 
 		try {
 			Files.writeString(file, config.render(), StandardCharsets.UTF_8);
@@ -840,7 +936,11 @@ public final class CaptureProbe {
 
 	/** Pastes the {@code /res info} block into chat, one line at a time, exactly as EMC prints it. */
 	private static void sendResidenceInfo(Minecraft client) {
-		for (String line : RES_INFO_BLOCK) {
+		sendResidenceInfo(client, RES_INFO_BLOCK);
+	}
+
+	private static void sendResidenceInfo(Minecraft client, String[] block) {
+		for (String line : block) {
 			serverCommand(client, "tellraw @p {\"text\":\"" + line.replace("\"", "\\\"") + "\"}");
 		}
 	}
@@ -1304,9 +1404,302 @@ public final class CaptureProbe {
 		LOGGER.error("PROBE: FAIL — {}", message);
 	}
 
+	// ---------------------------------------------------------------- case 14: the area scan
+
+	private static void buildScanScene(Minecraft client) {
+		serverCommand(client, "fill 58 -61 20 82 -61 40 minecraft:stone");
+		serverCommand(client, "fill 58 -60 20 82 -50 40 minecraft:air");
+		serverCommand(client, "setblock " + SCAN_CORNER.getX() + " " + (SCAN_CORNER.getY() - 1) + " " + SCAN_CORNER.getZ()
+				+ " minecraft:stone");
+		placeScanSign(client, SCAN_NEAR, SIGN_OWNER, "Scan Near");
+		placeScanSign(client, SCAN_CORNER, SIGN_OWNER, "Scan Corner");
+		placeScanSign(client, SCAN_FOREIGN, SCAN_STRANGER, "Scan Foreign");
+		placeScanSign(client, SCAN_TOO_FAR, SIGN_OWNER, "Scan Too Far");
+		placeScanSign(client, SCAN_STREET, SIGN_OWNER, "Scan Street");
+		placeScanSign(client, SCAN_NEIGHBOUR, SCAN_STRANGER, "Scan Neighbour");
+		serverCommand(client, "setblock " + coords(SCAN_CHOOSE) + " minecraft:oak_sign");
+		serverCommand(client, "data modify block " + coords(SCAN_CHOOSE) + " front_text.messages set value "
+				+ "[{text:\"" + SCAN_STRANGER + "\"},{text:\"1\"},{text:\"\",extra:[{text:\"B 500\",color:\"green\"}]},"
+				+ "{text:\"" + CHOOSE_TEXT + "\"}]");
+		serverCommand(client, "setblock " + coords(SCAN_NOT_SHOP) + " minecraft:oak_sign");
+		serverCommand(client, "data modify block " + coords(SCAN_NOT_SHOP) + " front_text.messages set value "
+				+ "[{text:\"Welcome\"},{text:\"to\"},{text:\"my\"},{text:\"house\"}]");
+	}
+
+	private static void placeScanSign(Minecraft client, BlockPos pos, String owner, String item) {
+		serverCommand(client, "setblock " + coords(pos) + " minecraft:oak_sign");
+		serverCommand(client, "data modify block " + coords(pos) + " front_text.messages set value "
+				+ "[{text:\"" + owner + "\"},{text:\"64\"},{text:\"\",extra:[{text:\"B 128\",color:\"green\"}]},"
+				+ "{text:\"" + item + "\"}]");
+	}
+
+	private static List<CaptureRecord> scanRecords(Minecraft client) {
+		return readLog(client).stream().filter(record -> record.mode() == CaptureRecord.Mode.SCAN).toList();
+	}
+
+	/** {@return the export's view of the signs: a sign tagged after it was read has two lines in the log} */
+	private static List<CaptureRecord> scannedSigns(Minecraft client) {
+		return ScanCsv.select(scanRecords(client), null);
+	}
+
+	private static CaptureRecord scannedSign(Minecraft client, String item) {
+		return scannedSigns(client).stream().filter(record -> item.equals(record.parse().itemText())).findFirst().orElse(null);
+	}
+
+	private static void expectTag(Minecraft client, String item, Integer address) {
+		CaptureRecord record = scannedSign(client, item);
+		Integer found = record == null || record.res() == null ? null : record.res().address();
+
+		if (record == null || !java.util.Objects.equals(address, found)) {
+			fail(item + " should carry address " + address + ", found " + record);
+		}
+	}
+
+	private static void expectScanned(Minecraft client, String... items) {
+		List<String> found = scannedSigns(client).stream().map(record -> record.parse().itemText()).sorted().toList();
+		List<String> expected = Stream.of(items).sorted().toList();
+
+		if (!found.equals(expected)) {
+			fail("expected the scan to have recorded " + expected + ", found " + found);
+		}
+	}
+
+	private static void checkNoScanNoRecords(Minecraft client) {
+		if (readLog(client).size() != recordsBeforeScan) {
+			fail("no scan is running, but standing among the signs changed the log");
+		} else {
+			LOGGER.info("PROBE: case 14a OK — no scan running, nothing recorded");
+		}
+	}
+
+	/** This world is not {@code minecraft:town}, so the grid must not apply, even on a real plot's coordinates. */
+	private static void checkWrongDimensionReadsNothing(Minecraft client) {
+		List<String> chat = chatSinceLastCheck();
+
+		expectScanned(client);
+
+		if (chat.stream().noneMatch(line -> line.contains("not on a known town plot"))) {
+			fail("the scan did not say it was reading nothing here: " + chat);
+		}
+
+		LOGGER.info("PROBE: case 14b OK — outside the town dimension the same coordinates read nothing");
+	}
+
+	private static void checkScanReadsOnlyTheCubeOnThisPlot(Minecraft client) {
+		expectScanned(client, "Scan Near", "Scan Corner", "Scan Foreign", CHOOSE_TEXT);
+		List<CaptureRecord> records = scanRecords(client);
+		String scanId = records.get(0).scanId();
+
+		for (CaptureRecord record : records) {
+			boolean choose = record.parse().kind() == com.github.polymertim.emcshopscribe.core.ParsedSign.Kind.CHOOSE;
+
+			if (record.container() != null || (record.resolve() == null) != choose || scanId == null
+					|| !scanId.equals(record.scanId()) || !EXPECTED_SERVER.equals(record.server())) {
+				fail("a scan record should be sign-only, resolved unless CHOOSE, tagged smp5 and in one scan: " + record);
+			}
+
+			// The /res info still cached was read on the street at x=3, so it belongs to no plot.
+			if (record.res() != null) {
+				fail("a residence shown elsewhere was stamped on a scanned sign: " + record);
+			}
+		}
+
+		String status = String.join(" | ", ScribeCommand.statusLines(client));
+		expectChat(status, "Area scan ON", "4 shop signs recorded", "1 other sign ignored");
+
+		if (OVERLAY.stream().noneMatch(line -> line.contains("scan: 4 shop signs"))) {
+			fail("the running count should show above the hotbar: " + OVERLAY);
+		}
+
+		if (chatSinceLastCheck().stream().anyMatch(line -> line.contains("shop sign"))) {
+			fail("the running count should stay out of chat");
+		}
+
+		LOGGER.info("PROBE: case 14c OK — corner of the cube read, 7 away not, street and neighbour not, not-a-shop not, CHOOSE yes");
+	}
+
+	private static void checkTagAppliesOnThisPlot(Minecraft client) {
+		expectScanned(client, "Scan Near", "Scan Corner", "Scan Foreign", "Scan Tagged", CHOOSE_TEXT);
+
+		for (String item : List.of("Scan Near", "Scan Corner", "Scan Foreign", "Scan Tagged", CHOOSE_TEXT)) {
+			expectTag(client, item, 5496);
+		}
+
+		List<String> chat = chatSinceLastCheck();
+
+		if (chat.stream().noneMatch(line -> line.contains("tagged " + RES_NAME) && line.contains("4 earlier"))) {
+			fail("the scan should say the tag reached the signs read earlier: " + chat);
+		}
+
+		LOGGER.info("PROBE: case 14d OK — /res info tags later signs and earlier ones, and each sign counts once");
+	}
+
+	private static void checkStreetReadsNothing(Minecraft client) {
+		List<String> chat = chatSinceLastCheck();
+
+		expectScanned(client, "Scan Near", "Scan Corner", "Scan Foreign", "Scan Tagged", CHOOSE_TEXT);
+
+		if (chat.stream().noneMatch(line -> line.contains("not on a known town plot"))) {
+			fail("the scan did not say so on stepping into the street: " + chat);
+		}
+
+		LOGGER.info("PROBE: case 14e OK — standing in the street reads nothing, though both plots are in reach");
+	}
+
+	private static void checkNeighbouringPlotIsItsOwnPlace(Minecraft client) {
+		expectScanned(client, "Scan Near", "Scan Corner", "Scan Foreign", "Scan Tagged", CHOOSE_TEXT, "Scan Neighbour");
+		expectTag(client, "Scan Neighbour", null);
+		List<String> chat = chatSinceLastCheck();
+
+		if (chat.stream().noneMatch(line -> line.contains("Run /res info"))) {
+			fail("a plot with no tag yet should ask for one: " + chat);
+		}
+
+		LOGGER.info("PROBE: case 14f OK — on the next plot its sign is read, and the old tag does not follow");
+	}
+
+	private static void checkTagReachesBackOnThisPlotOnly(Minecraft client) {
+		expectTag(client, "Scan Neighbour", 5588);
+		expectTag(client, "Scan Near", 5496);
+		CaptureRecord neighbour = scannedSign(client, "Scan Neighbour");
+
+		if (neighbour == null || neighbour.res() == null || !"ProbeNeighbour-1".equals(neighbour.res().name())) {
+			fail("a sub-zone's /res info should tag the plot with its residence, ProbeNeighbour-1: " + neighbour);
+		}
+
+		LOGGER.info("PROBE: case 14j OK — /res info on the next plot tags its earlier sign, only that plot's, by residence not sub-zone");
+	}
+
+	private static void checkPlotKeepsItsTag(Minecraft client) {
+		expectTag(client, "Scan Return", 5496);
+		expectTag(client, "Scan Neighbour", 5588);
+		List<String> chat = chatSinceLastCheck();
+
+		if (chat.stream().noneMatch(line -> line.contains("reading " + RES_NAME))) {
+			fail("returning to a plot should name it rather than ask again: " + chat);
+		}
+
+		LOGGER.info("PROBE: case 14k OK — back on the first plot its tag still applies, without another /res info");
+	}
+
+	/** The game's names stand behind any catalog, so these resolve with or without {@code -Pcatalog}. */
+	private static void checkGameNames(Minecraft client) {
+		var resolver = ResolverService.forClient(client);
+		var exact = resolver.resolve("Diamond Sword", List.of());
+		var abbreviated = resolver.resolve("Golden Chestplt", List.of());
+		int failuresBefore = FAILURES.size();
+
+		if (exact.item() == null || !exact.item().contains("Sword")) {
+			fail("the game's own names should name a Diamond Sword: " + exact);
+		}
+
+		if (abbreviated.item() == null || !abbreviated.item().contains("Chestplate")) {
+			fail("the game's own names should work out a Golden Chestplt: " + abbreviated);
+		}
+
+		var names = ResolverService.itemNames(client).of(new CaptureRecord(java.time.Instant.now(), CaptureRecord.Mode.SCAN,
+				SIGN_OWNER, "minecraft:town", EXPECTED_SERVER, null,
+				new CaptureRecord.SignSnapshot(new com.github.polymertim.emcshopscribe.core.Position(1, 1, 1), "minecraft:oak_sign", null,
+						List.of(SCAN_STRANGER, "1", "B 5", "Golden Chestplt"), null, List.of("", "", "", "")),
+				new com.github.polymertim.emcshopscribe.core.ParsedSign(com.github.polymertim.emcshopscribe.core.ParsedSign.Kind.SHOP,
+						SCAN_STRANGER, 1, com.github.polymertim.emcshopscribe.core.Price.of(5), null, "Golden Chestplt", List.of()),
+				null, null, false, null));
+
+		if (!"minecraft:golden_chestplate".equals(names.minecraftId()) || !"Golden Chestplate".equals(names.minecraftName())) {
+			fail("the export should give a Golden Chestplt its Minecraft name and id: " + names);
+		}
+
+		if (FAILURES.size() == failuresBefore) {
+			LOGGER.info("PROBE: case 14l OK — the game's own names resolve {} and {}, and the export gives it id {}",
+					exact.item(), abbreviated.item(), names.minecraftId());
+		}
+	}
+
+	private static void checkScanExport(Minecraft client) {
+		List<String> lines = ExportService.export(client);
+		expectChat(String.join(" | ", lines), "7 scanned shop signs", ExportService.SCAN_FILE);
+
+		try {
+			String scanned = Files.readString(ExportService.scanFile(client));
+			String inventory = Files.readString(ExportService.inventoryFile(client));
+			String unresolved = Files.readString(ExportService.unresolvedFile(client));
+			String all = Files.readString(ExportService.fullFile(client));
+
+			if (scanned.lines().count() != 8 || !scanned.contains(SCAN_STRANGER) || !scanned.contains("ProbeNeighbour-1,")) {
+				fail(ExportService.SCAN_FILE + " should list the seven signs once each, a stranger's included:\n" + scanned);
+			}
+
+			if (!scanned.startsWith(String.join(",", ScanCsv.HEADERS)) || !scanned.contains(",CHOOSE," + CHOOSE_TEXT + ",")) {
+				fail(ExportService.SCAN_FILE + " should carry the name columns and a row for the CHOOSE sign:\n" + scanned);
+			}
+
+			if (inventory.contains("Scan ") || unresolved.contains("Scan ")) {
+				fail("scan records leaked into the Shopkeeper inventory or its unresolved list");
+			}
+
+			if (!all.contains("Scan Tagged")) {
+				fail(ExportService.FULL_FILE + " is every record, scans included");
+			}
+
+			LOGGER.info("PROBE: case 14g OK — scans go to their own file and stay out of the inventory");
+		} catch (IOException e) {
+			fail("could not read the export files back: " + e);
+		}
+	}
+
+	private static void checkStoppedScanWritesNothing(Minecraft client) {
+		if (CaptureService.logBytes(client) != logBytesBeforeScanStop) {
+			fail("the log changed after the scan was stopped");
+		} else {
+			LOGGER.info("PROBE: case 14h OK — stopped means stopped, with a new sign in reach");
+		}
+	}
+
+	/**
+	 * An EMC server hop fires JOIN on a connection that never disconnected (D-50), so firing the real
+	 * event is the hop as this mod sees it.
+	 */
+	private static void arriveOnAnotherServer(Minecraft client) {
+		String dim = client.level.dimension().identifier().toString();
+
+		if (!AreaScanner.isOn() || scanRecords(client).stream().noneMatch(record -> "Scan After Stop".equals(record.parse().itemText()))
+				|| ResidenceWatcher.current(dim) == null) {
+			fail("case 14i needs a live scan and a residence in hand before the hop");
+		}
+
+		chatSinceLastCheck();
+		ClientPlayConnectionEvents.JOIN.invoker().onPlayReady(client.getConnection(), ClientPlayNetworking.getSender(), client);
+		logBytesAfterArrival = CaptureService.logBytes(client);
+	}
+
+	private static void checkArrivalEndedTheScan(Minecraft client) {
+		List<String> chat = chatSinceLastCheck();
+		int failuresBefore = FAILURES.size();
+
+		if (AreaScanner.isOn()) {
+			fail("the scan followed the player onto the next server");
+		}
+
+		if (CaptureService.logBytes(client) != logBytesAfterArrival) {
+			fail("the log changed after arriving on another server");
+		}
+
+		if (ResidenceWatcher.current(client.level.dimension().identifier().toString()) != null) {
+			fail("the last server's residence was carried onto this one");
+		}
+
+		if (chat.stream().noneMatch(line -> line.contains("stopped when you left"))) {
+			fail("the scan ended without saying so: " + chat);
+		}
+
+		if (FAILURES.size() == failuresBefore) {
+			LOGGER.info("PROBE: case 14i OK — a hop ends the scan, says so, and leaves no residence behind");
+		}
+	}
+
 	private static void finish(Minecraft client) {
 		if (FAILURES.isEmpty()) {
-			LOGGER.info("PROBE: ===== PASS — all thirteen cases behaved"
+			LOGGER.info("PROBE: ===== PASS — all fourteen cases behaved"
 					+ " =====");
 		} else {
 			LOGGER.error("PROBE: ===== FAIL — {} problem(s) =====", FAILURES.size());

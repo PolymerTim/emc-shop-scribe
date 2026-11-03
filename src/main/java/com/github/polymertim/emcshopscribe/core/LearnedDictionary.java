@@ -151,25 +151,36 @@ public final class LearnedDictionary {
 	 * seed makes the first capture better, it is not something the mod depends on. So a build without
 	 * the resource, or one whose file cannot be read, degrades to a mod that simply learns everything
 	 * itself.
+	 *
+	 * <p>The seed is two files with two kinds of evidence: names containers proved, which
+	 * {@code seedDictionary} rebuilds from a walk, and names the owner checked by hand, which no walk
+	 * can rebuild (D-52). Neither file overrides the other; a test holds that they never share a key.
 	 */
 	private static Map<String, String> loadSeed() {
 		Map<String, String> seed = new HashMap<>();
 
-		try (InputStream in = LearnedDictionary.class.getResourceAsStream(SeedDictionary.RESOURCE)) {
+		try {
+			readResource(SeedDictionary.REVIEWED_RESOURCE, seed);
+			readResource(SeedDictionary.RESOURCE, seed);
+		} catch (IOException | RuntimeException e) {
+			return Map.of();
+		}
+
+		return seed;
+	}
+
+	static void readResource(String resource, Map<String, String> into) throws IOException {
+		try (InputStream in = LearnedDictionary.class.getResourceAsStream(resource)) {
 			if (in == null) {
-				return seed;
+				return;
 			}
 
 			Properties p = new Properties();
 			p.load(in);
 
 			for (String key : p.stringPropertyNames()) {
-				seed.put(key, p.getProperty(key));
+				into.put(key, p.getProperty(key));
 			}
-		} catch (IOException | RuntimeException e) {
-			return Map.of();
 		}
-
-		return seed;
 	}
 }

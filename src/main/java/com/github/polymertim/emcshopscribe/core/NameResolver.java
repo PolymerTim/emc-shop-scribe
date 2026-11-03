@@ -245,16 +245,31 @@ public final class NameResolver {
 
 	// ------------------------------------------------------- inference
 
-	private record Score(boolean lastWordConsumed, int skippedWords) {
+	/**
+	 * How well one name fits the sign. {@code wholeWords} and {@code prefixes} only ever break a tie
+	 * (D-52): of two names that fit equally, the one where more of the sign's words are whole words wins,
+	 * then the one where more are the start of their word. So {@code Flow Pattern} is Flow rather than
+	 * Flower, {@code Smth Stone Slab} is Smooth Stone rather than Smooth Sandstone, and {@code We Copper
+	 * Grate} is Weathered rather than Waxed. A tie that survives both ({@code W Chisel Copper}) stays
+	 * ambiguous.
+	 */
+	private record Score(boolean lastWordConsumed, int skippedWords, int wholeWords, int prefixes) {
 		boolean betterThan(Score o) {
 			if (lastWordConsumed != o.lastWordConsumed) {
 				return lastWordConsumed;
 			}
-			return skippedWords < o.skippedWords;
+			if (skippedWords != o.skippedWords) {
+				return skippedWords < o.skippedWords;
+			}
+			if (wholeWords != o.wholeWords) {
+				return wholeWords > o.wholeWords;
+			}
+			return prefixes > o.prefixes;
 		}
 
 		boolean sameAs(Score o) {
-			return lastWordConsumed == o.lastWordConsumed && skippedWords == o.skippedWords;
+			return lastWordConsumed == o.lastWordConsumed && skippedWords == o.skippedWords
+					&& wholeWords == o.wholeWords && prefixes == o.prefixes;
 		}
 	}
 
@@ -270,7 +285,13 @@ public final class NameResolver {
 				}
 				boolean last = matches(tokens[tokens.length - 1], words[words.length - 1])
 						&& aligns(tokens, words, tokens.length - 1, words.length - 1);
-				Score score = new Score(last, words.length - tokens.length);
+				// A one-word sign must be the name's last word (D-52). Otherwise "Cold" became Cobbled
+				// Deepslate and "Warm" a Warm Ocean Ruins Map: one short word fits too much to mean anything.
+				if (tokens.length == 1 && !last) {
+					continue;
+				}
+				Score score = new Score(last, words.length - tokens.length,
+						alignedCount(tokens, words, true), alignedCount(tokens, words, false));
 				if (best == null || score.betterThan(best)) {
 					best = score;
 				}
@@ -326,6 +347,28 @@ public final class NameResolver {
 			wi++;
 		}
 		return true;
+	}
+
+	/**
+	 * {@return how many tokens are the whole word, or the start of the word, the same greedy alignment
+	 * gives them}
+	 */
+	private static int alignedCount(String[] tokens, String[] words, boolean whole) {
+		int wi = 0;
+		int count = 0;
+		for (String token : tokens) {
+			while (wi < words.length && !matches(token, words[wi])) {
+				wi++;
+			}
+			if (wi >= words.length) {
+				return count;
+			}
+			if (whole ? words[wi].equals(token) : words[wi].startsWith(token)) {
+				count++;
+			}
+			wi++;
+		}
+		return count;
 	}
 
 	/** Token matches a word iff same first letter and token is a subsequence of the word. */

@@ -53,7 +53,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 25 (Temurin)
-        # Minecraft 26.2 targets Java 25 and build.gradle pins a Java 25 toolchain, so this
+        # Minecraft 26.3 targets Java 25 and build.gradle pins a Java 25 toolchain, so this
         # is the JDK Gradle must find. It was 21 until the 26.2 port (D-41).
         #
         # That port removed one of the two reasons ShopkeeperRoundTripTest skips here — the

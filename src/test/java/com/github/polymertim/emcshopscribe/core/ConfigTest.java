@@ -45,7 +45,7 @@ class ConfigTest {
 		void renderRoundTrips() {
 			Config config = new Config(List.of("AltAccount", "AltAccount2"),
 					"C:\\Users\\Steve\\AppData\\Roaming\\EMC Shopkeeper\\items.xml",
-					false, true, false, false, 48, false, 7);
+					false, false, 7);
 
 			assertEquals(config, parse(config.render()));
 			assertEquals(List.of(), problems, "the mod's own output must parse cleanly");
@@ -102,14 +102,12 @@ class ConfigTest {
 			Config config = parse("""
 					export.stalenessDays = thirty
 					export.includeInferred = yes
-					mode2.range = -5
 					this line has no equals sign
 					""");
 
 			assertEquals(30, config.exportStalenessDays());
 			assertTrue(config.exportIncludeInferred());
-			assertEquals(32, config.mode2Range());
-			assertEquals(4, problems.size(), problems.toString());
+			assertEquals(3, problems.size(), problems.toString());
 		}
 
 		@Test
@@ -120,35 +118,28 @@ class ConfigTest {
 	}
 
 	@Nested
-	@DisplayName("Mode 2 is hard-disabled, not merely defaulted off (D-03)")
-	class ModeTwo {
+	@DisplayName("The area scan has no settings (D-47)")
+	class AreaScanSettings {
 
 		@Test
-		@DisplayName("the key is present and readable, so the file shows what the mod could do")
-		void keyIsPresent() {
-			assertTrue(Config.defaults().render().contains(Config.KEY_MODE2_ENABLED));
-			assertTrue(parse("mode2.enabled = true").mode2Requested());
-		}
-
-		@Test
-		@DisplayName("but setting it true does not enable Mode 2 until staff approve it")
-		void requestingItChangesNothing() {
-			assertFalse(Config.MODE_2_AVAILABLE, "flip this only with the staff answer in hand");
-			assertFalse(parse("mode2.enabled = true").mode2Enabled());
-		}
-
-		@Test
-		@DisplayName("its restriction settings are kept, ready for whatever conditions staff set")
-		void restrictionsAreKept() {
+		@DisplayName("the old mode2 lines in an existing file change nothing and raise no problems")
+		void oldKeysAreIgnored() {
 			Config config = parse("""
+					mode2.enabled = true
 					mode2.lineOfSight = false
 					mode2.ownResOnly = false
 					mode2.range = 64
 					""");
 
-			assertFalse(config.mode2LineOfSight());
-			assertFalse(config.mode2OwnResOnly());
-			assertEquals(64, config.mode2Range());
+			assertEquals(Config.defaults(), config);
+			assertEquals(List.of(), problems);
+			assertEquals(6, AreaScan.RANGE, "no file can widen this");
+		}
+
+		@Test
+		@DisplayName("the file no longer offers any")
+		void fileOffersNone() {
+			assertFalse(Config.defaults().render().contains("mode2."));
 		}
 	}
 }

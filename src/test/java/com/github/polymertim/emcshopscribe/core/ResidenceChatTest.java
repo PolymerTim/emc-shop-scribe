@@ -106,6 +106,16 @@ class ResidenceChatTest {
 	}
 
 	@Test
+	@DisplayName("standing in a sub-zone, the residence is the part before the dot (D-52)")
+	void subZoneIsItsResidence() {
+		CaptureRecord.Residence res = feed("---  Residence Info  ---", "Residence: Example-2.Storage",
+				"Owner: Example", "Address: 5716");
+
+		assertEquals("Example-2", res.name());
+		assertEquals(5716, res.address());
+	}
+
+	@Test
 	@DisplayName("an unfinished block can be flushed when the world goes away")
 	void flushReturnsWhatWasSeen() {
 		feed("~~  Residence Info  ~~", "Residence: FierendenMDS-2");

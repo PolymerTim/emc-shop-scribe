@@ -268,6 +268,33 @@ class NameResolverTest {
 	}
 
 	@Test
+	@DisplayName("of two names that fit equally, whole words win, then words the sign's words start, and a tie that survives stays one (D-52)")
+	void prefixBreaksTies() {
+		NameResolver resolver = new NameResolver(new Catalog(List.of(
+				CatalogItem.of("Waxed Copper Grate"), CatalogItem.of("Weathered Copper Grate"),
+				CatalogItem.of("Waxed Chiseled Copper"), CatalogItem.of("Weathered Chiseled Copper"),
+				CatalogItem.of("Smooth Stone Slab"), CatalogItem.of("Smooth Sandstone Slab"),
+				CatalogItem.of("Flow Banner Pattern"), CatalogItem.of("Flower Banner Pattern"))), null);
+
+		assertEquals("Weathered Copper Grate", resolver.resolve("We Copper Grate").item());
+		assertEquals("Flow Banner Pattern", resolver.resolve("Flow Pattern").item());
+		assertEquals("Flower Banner Pattern", resolver.resolve("Flower Pattern").item());
+		assertEquals("Smooth Stone Slab", resolver.resolve("Smth Stone Slab").item());
+		assertEquals(Resolution.Status.AMBIGUOUS, resolver.resolve("W Chisel Copper").status());
+	}
+
+	@Test
+	@DisplayName("a one-word sign must be a name's last word, so Cold is no Cobbled Deepslate (D-52)")
+	void oneWordMustEndTheName() {
+		NameResolver resolver = new NameResolver(new Catalog(List.of(
+				CatalogItem.of("Cobbled Deepslate"), CatalogItem.of("Warm Ocean Ruins Map"), CatalogItem.of("Phantom Membrane"))), null);
+
+		assertEquals(Resolution.Status.UNRESOLVED, resolver.resolve("Cold").status());
+		assertEquals(Resolution.Status.UNRESOLVED, resolver.resolve("Warm").status());
+		assertEquals("Phantom Membrane", resolver.resolve("Membrane").item());
+	}
+
+	@Test
 	@DisplayName("the learned dictionary survives a save/load round-trip")
 	void learnedDictionaryPersists() throws Exception {
 		LearnedDictionary dictionary = new LearnedDictionary();

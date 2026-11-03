@@ -1,6 +1,7 @@
 package com.github.polymertim.emcshopscribe.mod;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -17,7 +18,7 @@ import net.minecraft.network.chat.Component;
 /**
  * The recording switch: {@code /scribe on}, {@code /scribe off}, {@code /scribe status},
  * {@code /scribe export} (plus {@code export all} and {@code export days [N]}), {@code /scribe
- * reload}.
+ * reload}, and the area scan's {@code /scribe scan on} and {@code off} (D-47).
  *
  * <p>A <b>client</b> command — it is handled inside this client and never reaches a server, so the
  * "sends nothing" invariant (D-07) holds even while typing it on EMC.
@@ -40,6 +41,11 @@ public final class ScribeCommand {
 						.then(ClientCommands.literal("on").executes(context -> switchTo(context.getSource(), true)))
 						.then(ClientCommands.literal("off").executes(context -> switchTo(context.getSource(), false)))
 						.then(ClientCommands.literal("status").executes(context -> status(context.getSource())))
+						.then(ClientCommands.literal("scan")
+								.then(ClientCommands.literal("on").executes(context -> say(context.getSource(),
+										AreaScanner.start(Minecraft.getInstance()))))
+								.then(ClientCommands.literal("off").executes(context -> say(context.getSource(),
+										AreaScanner.stop()))))
 						.then(ClientCommands.literal("export")
 								// Bare: this stocktaking session (D-32). The two wider forms are
 								// deliberately extra words to type — the default is what you want.
@@ -68,6 +74,17 @@ public final class ScribeCommand {
 		source.sendFeedback(Component.literal(recording
 				? "EMC Shop Scribe is now RECORDING — open your shop containers to capture them."
 				: "EMC Shop Scribe has stopped recording."));
+
+		// "Off" means off: someone who types /scribe off expects the mod to stop writing altogether.
+		if (!recording && AreaScanner.isOn()) {
+			source.sendFeedback(Component.literal(AreaScanner.stop()));
+		}
+
+		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int say(FabricClientCommandSource source, String line) {
+		source.sendFeedback(Component.literal(line));
 		return Command.SINGLE_SUCCESS;
 	}
 
@@ -97,14 +114,25 @@ public final class ScribeCommand {
 		ConfigService.ensureFile(client);
 		ResolverService.ensureLoaded(client);
 
-		return List.of(
-				RecordingState.isOn()
-						? "EMC Shop Scribe: recording ON — " + RecordingState.captures() + " captured this session."
-						: "EMC Shop Scribe: recording OFF. Nothing is being written.",
-				"Tagging captures as: " + tags(client),
-				"Log: " + CaptureService.logFile(client) + " (" + logSize(client) + ")",
-				"Item names: " + catalogLine() + "; " + dictionaryLine(),
-				"Settings: " + ConfigService.configFile(client));
+		List<String> lines = new ArrayList<>();
+
+		if (RecordingState.isOn()) {
+			lines.add("EMC Shop Scribe: recording ON — " + RecordingState.captures() + " captured this session.");
+		} else {
+			lines.add(AreaScanner.isOn()
+					? "EMC Shop Scribe: recording OFF, but an area scan is running."
+					: "EMC Shop Scribe: recording OFF. Nothing is being written.");
+		}
+
+		if (AreaScanner.isOn()) {
+			lines.add(AreaScanner.statusLine());
+		}
+
+		lines.add("Tagging captures as: " + tags(client));
+		lines.add("Log: " + CaptureService.logFile(client) + " (" + logSize(client) + ")");
+		lines.add("Item names: " + catalogLine() + "; " + dictionaryLine());
+		lines.add("Settings: " + ConfigService.configFile(client));
+		return List.copyOf(lines);
 	}
 
 	/** Reads as a size, not as a number of bytes — "nothing captured yet" is the useful zero. */
@@ -129,7 +157,7 @@ public final class ScribeCommand {
 
 		return size > 0
 				? String.format(Locale.ROOT, "catalog loaded (%,d items)", size)
-				: "no catalog — sign names are recorded exactly as they read";
+				: "no catalog, so using the game's own item names";
 	}
 
 	/**

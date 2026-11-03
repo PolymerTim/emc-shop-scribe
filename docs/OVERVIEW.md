@@ -13,11 +13,9 @@ Getting inventory and price lists out of Minecraft has always been manual pain f
 
 ## Non-negotiables
 
-1. **No use on EMC before staff approval.** EMC's mod policy is default-deny (an unlisted mod is disallowed). All development and testing happens offline in single-player. See `research/mod-policy-findings.md` and DECISIONS D-02.
-   > *Updated 2026-08-10 (**D-28**): staff permitted **testing** of container-open capture on EMC, and the mod has run there. The principle stands and the scope is narrow — the area scan is still not approved, nothing is distributed until a separate approval, and this is a testing window rather than a standing licence. The gate section of `CLAUDE.md` is the current statement.*
-2. **Passive only:** the mod never sends packets, commands, clicks, or movement. It reads what the server already sent and writes local files.
-3. **Privacy tiers:** the baseline mode only captures shops whose container the player can open (i.e. their own). Area scanning of others' signs ships disabled until staff bless it, with restriction options (line-of-sight, own-residence-only) built in.
-   > *Corrected 2026-08-12 (**D-36**) — the parenthetical was an assumption, and it was wrong. "A container the player can open" is **not** the same as "their own": an EMC residence can set a preview flag that lets any visitor open every container on it, and the mod recorded another player's shop through one before this was found. Capture is now restricted to signs owned by the player's own accounts, hard-enabled in the build (`Config.FOREIGN_CAPTURE_AVAILABLE = false`). The principle was right; the mechanism it named did not deliver it.*
+1. **Nothing on EMC beyond what staff have permitted.** EMC's mod policy is default-deny (an unlisted mod is disallowed; `research/mod-policy-findings.md`). Staff permitted testing on EMC on condition of approval before public release (D-28), and set the terms for the area scan (D-47). Nothing is distributed until that approval.
+2. **Passive only:** the mod never sends packets, commands, clicks, or movement. It reads what the server already sent and writes local files (D-07, D-26).
+3. **Privacy tiers:** stock is recorded only from shops signed by the player's own accounts — not from every container the player can open, because a residence's preview flag lets visitors open other players' containers (D-36, hard-enabled in the build). The area scan records other players' signs, never their stock, and only within a small cube on the plot the player is standing on (D-47).
 4. **Local data only:** nothing is transmitted anywhere. Community data sharing is a future staff conversation, not a v1 feature.
 
 ## Relationship to EMC Shopkeeper (the sibling project)
@@ -26,4 +24,4 @@ Independent project, separate repo/toolchain (Gradle+Fabric vs Maven+Swing), sam
 
 ## EMC glossary (minimum needed here)
 
-- **Rupees (r):** EMC's currency. **Town/residence (res):** player-owned plots where shops exist; identified by name and numeric address. **Shop sign:** EMC-server-managed sign (owner/qty/prices/item) linked to a container; created by typing a skeleton and finalizing with the item in hand. **CHOOSE sign:** multi-item shop variant (out of scope). **smp1…smp9, utopia:** EMC's servers.
+- **Rupees (r):** EMC's currency. **Town/residence (res):** player-owned plots where shops exist; identified by name and numeric address. **Shop sign:** EMC-server-managed sign (owner/qty/prices/item) linked to a container; created by typing a skeleton and finalizing with the item in hand. **CHOOSE sign:** multi-item shop variant; an area scan records its price and existence, with no item (D-52). **smp1…smp9, utopia:** EMC's servers.
