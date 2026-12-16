@@ -228,3 +228,5 @@ So no information is lost — the log holds the truth, and the resolver simply d
 
 **D-53**: *withheld from the published copy — a project-process decision regarding how the project's working documents are organised.*
 
+**D-54**: *withheld from the published copy — a project-process decision regarding when this repository was made public.*
+
