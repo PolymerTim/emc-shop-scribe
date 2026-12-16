@@ -6,6 +6,7 @@
 #     Broken build or failing test = a red X on the commit, independent of your PC.
 #   * It saves the built mod jar and the HTML test report so you can download
 #     either from the run page, without a working toolchain in front of you.
+#     The public repo saves only the report (see the jar step below).
 #
 # You never run this yourself — GitHub runs it on push. Watch it in the repo's
 # "Actions" tab on github.com.
@@ -116,6 +117,9 @@ jobs:
           ' "${results[@]}" | sort -u >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save the mod jar as a downloadable artifact
+        # Not in the public repo: there, every signed-in GitHub user could download it, and
+        # the mod is not released (D-28). Its jar will be published as a GitHub Release.
+        if: github.repository != 'PolymerTim/emc-shop-scribe'
         uses: actions/upload-artifact@v4
         with:
           name: emc-shop-scribe-jar
