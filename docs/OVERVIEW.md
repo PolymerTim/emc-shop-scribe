@@ -13,7 +13,7 @@ Getting inventory and price lists out of Minecraft has always been manual pain f
 
 ## Non-negotiables
 
-1. **Nothing on EMC beyond what staff have permitted.** EMC's mod policy is default-deny (an unlisted mod is disallowed; `research/mod-policy-findings.md`). Staff permitted testing on EMC on condition of approval before public release (D-28), and set the terms for the area scan (D-47). Nothing is distributed until that approval.
+1. **Nothing on EMC beyond what staff have permitted.** EMC's mod policy is default-deny (an unlisted mod is disallowed; `research/mod-policy-findings.md`). Staff set the terms for the area scan (D-47) and approved the mod for use and release on 2026-12-27 (D-55). The approval covers the mod as described to them, so loosening a limit means asking again.
 2. **Passive only:** the mod never sends packets, commands, clicks, or movement. It reads what the server already sent and writes local files (D-07, D-26).
 3. **Privacy tiers:** stock is recorded only from shops signed by the player's own accounts — not from every container the player can open, because a residence's preview flag lets visitors open other players' containers (D-36, hard-enabled in the build). The area scan records other players' signs, never their stock, and only within a small cube on the plot the player is standing on (D-47).
 4. **Local data only:** nothing is transmitted anywhere. Community data sharing is a future staff conversation, not a v1 feature.

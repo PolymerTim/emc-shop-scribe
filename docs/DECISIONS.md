@@ -230,3 +230,11 @@ So no information is lost — the log holds the truth, and the resolver simply d
 
 **D-54**: *withheld from the published copy — a project-process decision regarding when this repository was made public.*
 
+**D-55 (2026-12-28) — Staff approved the mod; release is permitted. Closes the condition in D-28.** On 2026-12-27 chickeneer told the owner, by forum private message, that the mod had been added to EMC's approved list. In summary: that is permission to use it, not an endorsement. Checked 2026-12-28: it is on the public Approved Mods page under "Specialized Tools", linked to the public GitHub repo, and is not on the conditionally approved page.
+
+- **What was approved:** the mod as described to staff and as published in the public repo — Mode 1 on the player's own shops (D-36), and the area scan on D-47's terms.
+- **What that allows:** any player may use it, and it may be released and announced. Distribution is what was discussed with staff: the public GitHub repo, with the jar next to its source, linked from the EMC forums. Other download sites were not agreed.
+- **What does not change:** the limits. Passive only (D-07), stock from the player's own shops only (D-36), and the area scan's fixed reach (D-47) are what staff approved, so loosening any of them means asking again first. A Minecraft version bump or a fix that leaves them alone does not.
+- **How it is described:** "approved" or "permitted", never "endorsed" or "official".
+
+<!-- Append new decisions above this line. -->

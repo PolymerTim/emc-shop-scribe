@@ -6,17 +6,13 @@ A client-side [Fabric](https://fabricmc.net/) mod for [Empire Minecraft](https:/
 
 ---
 
-## Status: in testing with staff permission, not released
+## Status: approved for use on EMC, first release being prepared
 
-**Do not install this yet.** EMC's mod policy is default-deny — a mod that is not on an approved list is disallowed, and using one is a rule offence.
+**EMC staff have approved this mod.** It is on EMC's [approved mods list](https://empireminecraft.com/wiki/approved-mods/) as of 2026-12-27. That means players are permitted to use it; it is not an endorsement by EMC or its staff.
 
-On **2026-08-10** EMC staff (chickeneer) permitted the author to run this mod on EMC **for testing**, with one condition stated outright: *seek approval before public release.* That is where it stands. Concretely:
+**There is no download yet.** The first one will appear on this repository's [Releases page](https://github.com/PolymerTim/emc-shop-scribe/releases), next to the source it was built from. Please don't trust a copy from anywhere else.
 
-- ✅ The author may test it on EMC. That is happening now, and it is the first time any of this has run on a real server.
-- ⛔ **It is not approved for anyone else to use, and it is not released.** If you have found this repository, please wait for the listing rather than taking the risk on your own account.
-- 🧪 **The area scan is built and being tested by the author on the terms staff suggested.** Staff have said they would approve a limited-range version, and it still needs approval before release like the rest of the mod.
-
-The evidence behind the policy reading is in [`research/mod-policy-findings.md`](research/mod-policy-findings.md), and exactly what the permission does and does not cover is read out in decision D-28 ([`docs/DECISIONS.md`](docs/DECISIONS.md)). The correspondence itself was a private message and is not reproduced here.
+What the approval rests on is in decision D-55 ([`docs/DECISIONS.md`](docs/DECISIONS.md)), and the reading of EMC's mod policy behind it is in [`research/mod-policy-findings.md`](research/mod-policy-findings.md).
 
 ## What it does
 
@@ -45,7 +41,7 @@ This list is the design, not a disclaimer — the mod is built so that these are
 
 ## Installing
 
-Not yet — see the status section. When it is allowed, it will need:
+There is no download yet — see the status section. The mod needs:
 
 | | |
 |---|---|
@@ -55,10 +51,9 @@ Not yet — see the status section. When it is allowed, it will need:
 | [Fabric API](https://modrinth.com/mod/fabric-api) | required, installed alongside |
 
 Playing on an older client? Empire Minecraft runs ViaBackwards, so an older client may still connect,
-but this mod is compiled per Minecraft version, and only 26.3 is maintained. The
-last 1.21.11 build is frozen at the `mc-1.21.11` tag and still works on a 1.21.11 client; it just
-receives no further fixes. Be aware that an old client is shown *substituted* items for anything
-added since 1.21.11, so a stocktaking mod running there can record the wrong item without saying so.
+but this mod is compiled per Minecraft version, and only the newest one is maintained. Be aware that an
+old client is shown *substituted* items for anything added since its version, so a stocktaking mod
+running there can record the wrong item without saying so.
 
 Then the mod's `.jar` goes in your `mods` folder. It is client-side only: nothing is installed on any server.
 
