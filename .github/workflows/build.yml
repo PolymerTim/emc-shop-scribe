@@ -22,8 +22,8 @@
 #      written to SKIP, never fail, when it is absent. Your machine always has
 #      it, so this runner is the only place that promise is ever tested. Keep it
 #      that way — the two projects coordinate, they do not couple.
-#   3. It never publishes anything (no releases, no Modrinth, no tag trigger).
-#      Distribution waits for the staff reply (D-02).
+#   3. It never publishes anything. Releases are built by release.yml, from a
+#      version tag, and only the owner can publish them (D-56).
 #   4. It runs no Dependabot. The Minecraft, loom and Yarn versions are pinned
 #      on purpose and re-checked by hand at bump time (docs/ARCHITECTURE.md).
 
@@ -118,7 +118,7 @@ jobs:
 
       - name: Save the mod jar as a downloadable artifact
         # Not in the public repo: there, every signed-in GitHub user could download it, and
-        # the mod is not released (D-28). Its jar will be published as a GitHub Release.
+        # an in-between build could pass for a release. Players' jars come from Releases (D-56).
         if: github.repository != 'PolymerTim/emc-shop-scribe'
         uses: actions/upload-artifact@v4
         with:

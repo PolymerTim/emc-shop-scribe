@@ -6,11 +6,11 @@ A client-side [Fabric](https://fabricmc.net/) mod for [Empire Minecraft](https:/
 
 ---
 
-## Status: approved for use on EMC, first release being prepared
+## Status: approved for use on EMC
 
 **EMC staff have approved this mod.** It is on EMC's [approved mods list](https://empireminecraft.com/wiki/approved-mods/) as of 2026-12-27. That means players are permitted to use it; it is not an endorsement by EMC or its staff.
 
-**There is no download yet.** The first one will appear on this repository's [Releases page](https://github.com/PolymerTim/emc-shop-scribe/releases), next to the source it was built from. Please don't trust a copy from anywhere else.
+**Download it from this repository's [Releases page](https://github.com/PolymerTim/emc-shop-scribe/releases)**, where each jar is built by GitHub from the source beside it. Please don't trust a copy from anywhere else.
 
 What the approval rests on is in decision D-55 ([`docs/DECISIONS.md`](docs/DECISIONS.md)), and the reading of EMC's mod policy behind it is in [`research/mod-policy-findings.md`](research/mod-policy-findings.md).
 
@@ -41,7 +41,7 @@ This list is the design, not a disclaimer — the mod is built so that these are
 
 ## Installing
 
-There is no download yet — see the status section. The mod needs:
+Take the jar made for your Minecraft version from the [Releases page](https://github.com/PolymerTim/emc-shop-scribe/releases). The name says which that is: `emc-shop-scribe-1.0.0+mc26.3.jar` is version 1.0.0 of the mod, for Minecraft 26.3. Two jars with the same mod version have the same features and fixes. The current one needs:
 
 | | |
 |---|---|
@@ -51,11 +51,11 @@ There is no download yet — see the status section. The mod needs:
 | [Fabric API](https://modrinth.com/mod/fabric-api) | required, installed alongside |
 
 Playing on an older client? Empire Minecraft runs ViaBackwards, so an older client may still connect,
-but this mod is compiled per Minecraft version, and only the newest one is maintained. Be aware that an
+but this mod is compiled per Minecraft version, and only the newest one is maintained; older releases stay available as they are. Be aware that an
 old client is shown *substituted* items for anything added since its version, so a stocktaking mod
 running there can record the wrong item without saying so.
 
-Then the mod's `.jar` goes in your `mods` folder. It is client-side only: nothing is installed on any server.
+Then the mod's `.jar` goes in your `mods` folder, beside Fabric API's. It is client-side only: nothing is installed on any server.
 
 ## Using it
 

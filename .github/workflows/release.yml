@@ -1,0 +1,65 @@
+# GitHub Actions workflow — builds a release of EMC Shop Scribe (docs/DECISIONS.md D-56).
+#
+# What this does, in plain terms:
+#   * It runs only when a version tag such as `1.0.0+mc26.3` is pushed to the public repo.
+#   * GitHub builds the jar from exactly the source that tag marks and runs the tests, so
+#     anyone can see where the download came from.
+#   * It puts the jar and the notes from docs/releases/ into a DRAFT release. A draft is
+#     visible only to the repo's owner. Nobody can download it until the owner presses
+#     "Publish release".
+
+name: Release
+
+on:
+  push:
+    tags: [ '*+mc*' ]
+
+# Creating a release needs write access. No other workflow here has it.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # The private working repo carries the same tags and must never make a release.
+    if: github.repository == 'PolymerTim/emc-shop-scribe'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Check that the tag matches the version in the source
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mod=$(sed -n 's/^mod_version=//p' gradle.properties | tr -d '\r')
+          mc=$(sed -n 's/^minecraft_version=//p' gradle.properties | tr -d '\r')
+          if [ "$TAG" != "$mod+mc$mc" ]; then
+            echo "Tag '$TAG' does not match the source, which is $mod+mc$mc"
+            exit 1
+          fi
+          test -f "docs/releases/$TAG.md"
+          echo "MOD=$mod" >> "$GITHUB_ENV"
+          echo "MC=$mc" >> "$GITHUB_ENV"
+
+      - name: Build the mod and run the tests
+        run: ./gradlew build --stacktrace
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" "build/libs/emc-shop-scribe-$TAG.jar" \
+            --draft --verify-tag \
+            --title "EMC Shop Scribe $MOD for Minecraft $MC" \
+            --notes-file "docs/releases/$TAG.md"

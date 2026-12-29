@@ -33,7 +33,7 @@ public record Config(
 
 	/**
 	 * Whether {@code /scribe scan on} does anything. True since staff said they would approve a
-	 * limited-range scan, on the terms in D-47. Release still needs their approval.
+	 * limited-range scan, on the terms in D-47; approved with the rest of the mod in D-55.
 	 */
 	public static final boolean MODE_2_AVAILABLE = true;
 

@@ -237,4 +237,13 @@ So no information is lost — the log holds the truth, and the resolver simply d
 - **What does not change:** the limits. Passive only (D-07), stock from the player's own shops only (D-36), and the area scan's fixed reach (D-47) are what staff approved, so loosening any of them means asking again first. A Minecraft version bump or a fix that leaves them alone does not.
 - **How it is described:** "approved" or "permitted", never "endorsed" or "official".
 
+**D-56 (2026-12-29) — Versions are `<mod version>+mc<Minecraft version>`; GitHub builds each release, and older ones stay frozen.** Owner's call. The first public release is `1.0.0+mc26.3`. The form is the one Sodium, Lithium and Iris use for their files, and Fabric reads it as an ordinary version.
+
+- **The mod version says which code it is.** The same mod version means the same features and fixes, whichever Minecraft version it is built for, so moving to 26.4 with nothing else changed gives `1.0.0+mc26.4`. The first number changes when something players rely on changes (the export format), the second when a feature is added, the third for a fix.
+- **The Minecraft version is the one the jar is built for,** and the jar refuses to load on any other.
+- **Each jar is its own GitHub release,** tagged with its full version. The tag marks the exact source. Published tags and jars are never replaced: a mistake gets the next number.
+- **GitHub builds the jar** from the tagged public source (`.github/workflows/release.yml`) and leaves it as a draft; only the owner publishes. This keeps the jar demonstrably next to its source (D-55). It supersedes D-25's rule that automation has no tag trigger; `build.yml` still publishes nothing.
+- **Only the newest Minecraft version is maintained** (D-41, D-48). Earlier releases stay downloadable, unchanged. Versions before 26.3 are not published: they predate the finished mod.
+- **An older release on a newer server is lossy** (D-42), so each release's notes say to use the matching version when there is one.
+
 <!-- Append new decisions above this line. -->
