@@ -3,7 +3,7 @@
   "id": "emcshopscribe",
   "version": "${version}",
   "name": "EMC Shop Scribe",
-  "description": "Records your own Empire Minecraft shop signs and container stock to local files, can scan nearby shop signs when you ask it to, and exports CSV (including the EMC Shopkeeper inventory format). Passive and client-side: it sends nothing to the server and interacts with nothing. Not an official Empire Minecraft product.",
+  "description": "Records your own Empire Minecraft shop signs and container stock to local files, can scan nearby shop signs when you ask it to, and exports them as CSV spreadsheets. Passive and client-side: it sends nothing to the server and interacts with nothing. Not an official Empire Minecraft product.",
   "authors": [
     "PolymerTim"
   ],

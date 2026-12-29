@@ -1,6 +1,6 @@
 # EMC Shop Scribe
 
-A client-side [Fabric](https://fabricmc.net/) mod for [Empire Minecraft](https://empireminecraft.com/) that writes down your own shop: what each sign offers, what it charges, and how much is left in the container behind it. It keeps a local log and exports CSV — including the exact format the [EMC Shopkeeper](https://github.com/PolymerTim/emc-shopkeeper-update) desktop app imports.
+A client-side [Fabric](https://fabricmc.net/) mod for [Empire Minecraft](https://empireminecraft.com/) that writes down your own shop: what each sign offers, what it charges, and how much is left in the container behind it. It keeps a local log and exports it as CSV files, which open in Excel, Google Sheets or any other spreadsheet program.
 
 *Not an official Empire Minecraft product, and not affiliated with the Empire Minecraft staff.*
 
@@ -23,7 +23,7 @@ While you have recording switched on, **opening one of your own shop containers*
 - which **residence** and which **sub-server** (smp1…smp9, utopia) it was on;
 - whether a hopper feeds or drains the container, so a stock count that understates the truth says so.
 
-Each capture appends a line to a local log. `/scribe export` turns that log into three files: the CSV EMC Shopkeeper imports, a full spreadsheet of everything ever captured, and a short list of anything it could not identify.
+Each capture appends a line to a local log. `/scribe export` turns that log into three files: an inventory of your shop (item, quantity, lot size and price), a full spreadsheet of everything ever captured, and a short list of anything it could not identify.
 
 **The area scan** (`/scribe scan on`) is the other way in. It opens nothing: you go to a residence, switch it on and walk around, and it records the shop signs near you, with no stock, into a file of their own. It reads only inside a 13x13x13 cube centred on you (6 blocks each way, up to 10.4 at the corners), and only on the plot you are standing on, so it stops at the street even when a neighbour's sign is in reach. Those limits are fixed in the build. Other players' signs are recorded too, sign only, and a sign within reach is read even if a wall is in the way.
 
@@ -73,7 +73,9 @@ Then the mod's `.jar` goes in your `mods` folder, beside Fabric API's. It is cli
 
 Recording is **off every time Minecraft starts** and there is no setting to change that — a switch left on last night can never quietly record today. It does survive hopping between EMC's sub-servers, because a stocktaking trip crosses them. The mod tells you which state it is in each time you join a world or change server.
 
-The intended loop is: `/scribe on` → walk your shop opening containers → `/scribe export` → import `shopkeeper-inventory.csv` into EMC Shopkeeper's Inventory tab. The export is a **stocktake**: it describes the containers you just checked, and EMC Shopkeeper is what keeps an inventory over time.
+The intended loop is: `/scribe on` → walk your shop opening containers → `/scribe export` → open `shop-inventory.csv` in your spreadsheet program. The export is a **stocktake**: it describes the containers you just checked, and the next export replaces it, so save a copy of any you want to keep.
+
+**Using EMC Shopkeeper?** The original EMC Shopkeeper can't import this file: it has no CSV import. The file's layout was designed for a personal tool of mine that isn't released.
 
 ## The files it writes
 
@@ -84,10 +86,10 @@ All in `<your Minecraft folder>/emcshopscribe/`:
 | `captures.jsonl` | The log — one line per captured shop, in the order it happened. This is the real record; everything else is derived from it and can be regenerated. Plain text; you can open it. |
 | `config.properties` | Your settings, with an explanation attached to every line. Created the first time you run `/scribe on` or `/scribe status`. |
 | `learned-names.properties` | Sign shorthand the mod has worked out from your own containers (`Dpslt Lapis Ore` → `Deepslate Lapis Lazuli Ore`), so it recognises the same sign next time without the container open. |
-| `shopkeeper-inventory.csv` | The import file for EMC Shopkeeper. Written by `/scribe export`. |
-| `all-captures.csv` | Every capture ever, flattened into a spreadsheet — the file to look at when a number seems wrong. Each item is named by Minecraft's name and id, and by Shopkeeper's name if you have its catalog, beside the sign's own text. |
+| `shop-inventory.csv` | Your shop's inventory: one row per item, with its quantity, lot size and prices, and how sure the mod is of each row. Written by `/scribe export`. |
+| `all-captures.csv` | Every capture ever, flattened into a spreadsheet — the file to look at when a number seems wrong. Each item is named by Minecraft's name and id, and by EMC Shopkeeper's name if you use its catalog (see below), beside the sign's own text. |
 | `unresolved.txt` | Shops the mod could not identify, and what to do about each (usually: open that container while recording, which teaches it). |
-| `scanned-signs.csv` | What area scans found: one row per shop sign, no stock, CHOOSE signs included. Never part of the Shopkeeper import. Names each item the same four ways and gives the price of one item, so shops can be compared. A name the mod cannot work out is left blank. |
+| `scanned-signs.csv` | What area scans found: one row per shop sign, no stock, CHOOSE signs included. Never part of `shop-inventory.csv`. Names each item the same four ways and gives the price of one item, so shops can be compared. A name the mod cannot work out is left blank. |
 
 The export files are overwritten each time rather than dated, so there is only ever one of each to pick in an import dialog.
 
@@ -95,21 +97,19 @@ The export files are overwritten each time rather than dated, so there is only e
 
 | Key | Default | Meaning |
 |---|---|---|
-| `myAccounts` | your login | Your other Minecraft accounts, comma-separated. A shop signed by any of them counts as yours — which decides both what is recorded at all (see `capture.onlyMyShops`) and what the Shopkeeper export treats as your inventory. |
-| `catalog.path` | blank | Where EMC Shopkeeper's `items.xml` lives — see below. |
+| `myAccounts` | your login | Your other Minecraft accounts, comma-separated. A shop signed by any of them counts as yours — which decides both what is recorded at all (see `capture.onlyMyShops`) and what `shop-inventory.csv` counts as your inventory. |
+| `catalog.path` | blank | Optional. An item catalog whose names the exports should use — see below. |
 | `export.includeInferred` | `true` | Keep rows whose item name the mod worked out rather than matched exactly. |
 | `capture.onlyMyShops` | `true` | Only record shops whose sign carries one of your accounts. **On, and it cannot be switched off in this build** — see "what it never does". |
 | `export.stalenessDays` | `30` | How far back `/scribe export days` reaches when you do not give it a number. It no longer drops anything from an ordinary export. |
 
-## Item names, and why the catalog matters
+## Item names
 
 EMC abbreviates item names to fit a sign: `Lime Gl Tcotta`, `Cr Deepslt Tiles`, `Dpslt Lapis Ore`. The mod expands these four ways — an exact match, a name it has learned from one of your own containers, **a dictionary of 236 abbreviations it ships with**, or by working out which item name the shorthand could be an abbreviation of. The names it works from are Minecraft's own, read from your copy of the game, so every update brings its new items. When it cannot tell, it says so rather than guessing.
 
 The built-in dictionary was built by walking a real residence of about 240 shops and reading each sign against the container it sells from, so every pair in it was confirmed by what was actually in the barrel — none is a guess. Anything you confirm yourself takes precedence over it, and your own file only ever holds what you found.
 
-To write the item names **EMC Shopkeeper itself uses**, point `catalog.path` at that program's `items.xml`. Without it the mod writes Minecraft's own names, which Shopkeeper's importer may not recognise — `/scribe export` warns you when that is the case.
-
-That file is deliberately **not** bundled with this mod: its data traces back to the original EMC Shopkeeper project, whose licence question is still open, so this mod reads a copy you already have and works without one.
+The exports use Minecraft's own item names. **Optionally**, if you have an `items.xml` item catalog from EMC Shopkeeper, point `catalog.path` at it and they use that program's names instead. Most players can ignore this. The file is deliberately **not** bundled with this mod, because the original EMC Shopkeeper project it comes from has no licence that would allow it.
 
 ## Building from source
 
@@ -121,7 +121,7 @@ Needs a **JDK 25** — Minecraft 26.3 targets it. From the repository root:
 
 That compiles the mod, runs the test suite and puts the jar in `build/libs/`. `./gradlew runClient` launches a development client for offline testing, and `./gradlew runCaptureProbe` drives the whole capture-and-export path through a real client automatically and prints `PASS` or `FAIL`.
 
-Three of the tests read the sibling EMC Shopkeeper project if it is checked out beside this one — one of them actually runs that program and checks it stores what this mod exported. All three skip rather than fail when it is absent, so neither project can break the other's build.
+Three of the test classes check the export against the desktop tool its layout was designed for. That tool isn't public, so expect those tests to be reported as skipped.
 
 ## How the project is organised
 

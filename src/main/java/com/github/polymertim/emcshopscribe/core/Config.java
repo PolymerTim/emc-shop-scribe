@@ -244,9 +244,10 @@ public record Config(
 		out.append("# and says so.\n");
 		out.append(KEY_CAPTURE_ONLY_MY_SHOPS).append(" = ").append(captureOnlyMyShopsRequested).append("\n\n");
 
-		out.append("# Where EMC Shopkeeper's items.xml lives, used to turn EMC's shortened sign names\n");
-		out.append("# into full item names. Leave blank to look for items.xml next to this file.\n");
-		out.append("# The mod works without it — names are then recorded exactly as the sign shows them.\n");
+		out.append("# Optional; most players can leave this blank. If you have an items.xml from EMC\n");
+		out.append("# Shopkeeper, its location goes here and the exports use that program's item names.\n");
+		out.append("# Blank looks for items.xml next to this file. Without one, the exports use\n");
+		out.append("# Minecraft's own item names.\n");
 		out.append(KEY_CATALOG_PATH).append(" = ").append(catalogPath).append("\n\n");
 
 		out.append("# The area scan (/scribe scan on) has no settings. Its limits, 6 blocks and only the\n");

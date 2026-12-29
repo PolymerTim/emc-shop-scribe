@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * the stock count needs to match names through.
  *
  * <p><b>The same three names every time</b>, overwritten in place rather than stamped with the date:
- * re-importing into Shopkeeper means picking a file in a dialog, and a folder that fills up with
+ * importing one means picking a file in a dialog, and a folder that fills up with
  * near-identical names is a folder where the wrong one gets picked. The history is not at risk —
  * the log is the source of truth (D-08) and these are derived views of it, regenerated in a second.
  *
@@ -43,8 +43,8 @@ public final class ExportService {
 
 	private static final Logger LOGGER = LoggerFactory.getLogger(EmcShopScribeClient.MOD_ID);
 
-	/** The importable one: EMC Shopkeeper's inventory CSV (§6.2). */
-	public static final String INVENTORY_FILE = "shopkeeper-inventory.csv";
+	/** The importable one: the inventory CSV (§6.2), named for what it holds (D-57). */
+	public static final String INVENTORY_FILE = "shop-inventory.csv";
 
 	/** The analyst's one: every record, flattened (§6.1). */
 	public static final String FULL_FILE = "all-captures.csv";
@@ -141,7 +141,7 @@ public final class ExportService {
 		if (!opened.isEmpty()) {
 			lines.add("Exported " + summary.rows() + " item" + (summary.rows() == 1 ? "" : "s")
 					+ " from " + summary.shops() + " shop sign" + (summary.shops() == 1 ? "" : "s")
-					+ " to " + INVENTORY_FILE + " — import that into EMC Shopkeeper.");
+					+ " to " + INVENTORY_FILE + ".");
 
 			// Which stocktaking session this file describes, in the same breath as the numbers — the
 			// file is a point-in-time inventory (D-32), and a reader who does not know which point in
@@ -157,13 +157,11 @@ public final class ExportService {
 		lines.add("Files are in " + directory(client) + " (" + FULL_FILE + " holds all "
 				+ history.records().size() + " captures).");
 
-		// The item names in the file are only as good as the catalog behind them: with EMC
-		// Shopkeeper's items.xml the mod writes that program's own spellings and every row matches,
-		// without it the names are Minecraft's and some will not be recognised on import.
-		if (ResolverService.catalogSize() == 0) {
-			lines.add("No item catalog is loaded, so the item names are Minecraft's own and Shopkeeper"
-					+ " may not recognise them all — set " + Config.KEY_CATALOG_PATH + " in the settings"
-					+ " to EMC Shopkeeper's items.xml.");
+		// Minecraft's own item names are the normal case and need no comment. Someone who set a
+		// catalog wants its spellings in the file, so they are told when it did not load (D-57).
+		if (ResolverService.catalogSize() == 0 && !ConfigService.get(client).catalogPath().isBlank()) {
+			lines.add("The item catalog set as " + Config.KEY_CATALOG_PATH + " could not be loaded, so the"
+					+ " item names are Minecraft's own.");
 		}
 
 		if (summary.unresolved() > 0) {

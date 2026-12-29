@@ -70,7 +70,7 @@ class ShopkeeperRoundTripTest {
 				new ShopExport.Options(Set.of("FierendenMDS"), true, ExportScope.everything(), CAPTURED_AT), null);
 		assertEquals(4, exported.rows().size(), "the fixture should export four rows");
 
-		Path csv = work.resolve("shopkeeper-inventory.csv");
+		Path csv = work.resolve("shop-inventory.csv");
 		Path dump = work.resolve("dump.csv");
 		Files.writeString(csv, ShopkeeperCsv.render(exported), StandardCharsets.UTF_8);
 

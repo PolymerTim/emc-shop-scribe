@@ -246,4 +246,11 @@ So no information is lost — the log holds the truth, and the resolver simply d
 - **Only the newest Minecraft version is maintained** (D-41, D-48). Earlier releases stay downloadable, unchanged. Versions before 26.3 are not published: they predate the finished mod.
 - **An older release on a newer server is lossy** (D-42), so each release's notes say to use the matching version when there is one.
 
+**D-57 (2026-12-29) — The mod is described by what its files are, not as an EMC Shopkeeper companion; the inventory file is `shop-inventory.csv`.** Owner's call, made before anything was published. Players know the *original* EMC Shopkeeper, and it cannot import this file. Checked in its source: it has no CSV import, and its one inventory import read `.chester` files (item ids and quantities) from the Chester mod, whose repository is gone. The layout was designed for the owner's own desktop tool, which is not released, so telling every player to "import that into EMC Shopkeeper" sent them to a program that would refuse it.
+
+- **Public pages and in-game text** call the export an inventory CSV that opens in a spreadsheet. The README and the release notes say plainly that the original cannot import it. Neither links to the unreleased tool.
+- **`shopkeeper-inventory.csv` becomes `shop-inventory.csv`** (supersedes the name in D-23). Contents, columns and the contract with the sibling are unchanged; its importer takes any file name.
+- **`/scribe export` mentions the catalog only when `catalog.path` is set and did not load.** Since D-51 the game's own names are the normal case, not a fault to report to every player. The optional catalog, and the `Shopkeeper Name` column it fills, stay.
+- **The version stays `1.0.0+mc26.3`.** D-56 freezes *published* tags and jars; the first draft was never published, so it is replaced.
+
 <!-- Append new decisions above this line. -->
