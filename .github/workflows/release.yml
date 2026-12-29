@@ -12,7 +12,9 @@ name: Release
 
 on:
   push:
-    tags: [ '*+mc*' ]
+    # GitHub reads a plus sign here as a wildcard, so the pattern leaves it out; the step that
+    # checks the tag against the source is the exact test.
+    tags: [ '[0-9]*mc*' ]
 
 # Creating a release needs write access. No other workflow here has it.
 permissions:
